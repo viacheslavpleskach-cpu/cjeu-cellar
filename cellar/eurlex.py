@@ -60,6 +60,13 @@ class PomylkaEurlex(Exception):
     pass
 
 
+class ZavelykaStorinka(PomylkaEurlex):
+    pass
+
+
+ROZMIRY = (1000, 500, 250, 100, 50, 20, 10)
+
+
 def _oblikovi():
     k, p = os.environ.get('EURLEX_KORYSTUVACH', ''), os.environ.get('EURLEX_PAROL', '')
     if not k or not p:
@@ -84,6 +91,8 @@ def rozibraty(xml_bytes):
     for el in root.iter():
         if _lokalne(el.tag) == 'Fault':
             tekst = ' '.join(t.strip() for t in el.itertext() if t.strip())
+            if 'WS_PAGE_SIZE_TOO_BIG' in tekst:
+                raise ZavelykaStorinka('SOAP Fault: ' + tekst[:500])
             raise PomylkaEurlex('SOAP Fault: ' + tekst[:500])
     sr = next((el for el in root.iter() if _lokalne(el.tag) == 'searchResults'), None)
     if sr is None:
@@ -130,8 +139,23 @@ class Klient:
     def __init__(self, maks_vyklykiv=20, interval=1.0):
         self.k, self.p = _oblikovi()
         self.vyklykiv, self.maks, self.interval, self._ost = 0, maks_vyklykiv, interval, 0.0
+        self.maks_rozmir = None  # допустимий розмір сторінки облікового запису (визначається за WS_PAGE_SIZE_TOO_BIG)
 
     def zapyt(self, zapyt, storinka=1, rozmir=10, mova='en'):
+        """Запит із автоматичним зменшенням сторінки за WS_PAGE_SIZE_TOO_BIG.
+        Увага: зі зменшеним розміром номер сторінки рахується в новому розмірі."""
+        rozmir = min(rozmir, self.maks_rozmir or rozmir)
+        while True:
+            try:
+                return self._zapyt(zapyt, storinka, rozmir, mova)
+            except ZavelykaStorinka:
+                menshi = [r for r in ROZMIRY if r < rozmir]
+                if not menshi:
+                    raise
+                rozmir = self.maks_rozmir = menshi[0]
+                print(f'  розмір сторінки зменшено до {rozmir} (WS_PAGE_SIZE_TOO_BIG)', flush=True)
+
+    def _zapyt(self, zapyt, storinka=1, rozmir=10, mova='en'):
         if self.vyklykiv >= self.maks:
             raise PomylkaEurlex(f'досягнуто межі викликів за запуск ({self.maks})')
         chekaty = self._ost + self.interval - time.monotonic()
@@ -150,6 +174,8 @@ class Klient:
             dani = e.read() or b''
             try:
                 return rozibraty(dani)  # SOAP Fault приходить із кодом 500
+            except ZavelykaStorinka:
+                raise
             except PomylkaEurlex as pe:
                 raise PomylkaEurlex(_bez_sekretiv(f'HTTP {e.code}: {pe}'))
             except ET.ParseError:
@@ -197,7 +223,7 @@ def cmd_poshuk(a):
     kl = Klient(maks_vyklykiv=a.maks_vyklykiv)
     vsi, total = [], None
     for s in range(1, a.storinok + 1):
-        v = kl.zapyt(a.zapyt, storinka=s, rozmir=a.rozmir, mova=a.mova)
+        v = kl.zapyt(a.zapyt, storinka=s, rozmir=min(a.rozmir, kl.maks_rozmir or a.rozmir), mova=a.mova)
         total = v['totalhits']
         vsi += v['rezultaty']
         if not v['rezultaty'] or len(vsi) >= (total or 0):
@@ -211,16 +237,17 @@ def cmd_poshuk(a):
 
 
 def _usi_celex(kl, zapyt, rozmir=1000):
-    """Усі CELEX за запитом посторінково. Повертає (множина, totalhits, викликів)."""
+    """Усі CELEX за запитом посторінково (розмір сторінки — допустимий для облікового запису). Повертає (множина, totalhits)."""
     usi, total, s = set(), None, 1
+    v = kl.zapyt(zapyt, storinka=1, rozmir=rozmir)  # перший виклик визначає допустимий розмір
+    rozmir = min(rozmir, kl.maks_rozmir or rozmir)
     while True:
-        v = kl.zapyt(zapyt, storinka=s, rozmir=rozmir)
         total = v['totalhits'] or 0
-        nov = {r['celex'] for r in v['rezultaty'] if r['celex']}
-        usi |= nov
+        usi |= {r['celex'] for r in v['rezultaty'] if r['celex']}
         if not v['rezultaty'] or s * rozmir >= total:
             return usi, total
         s += 1
+        v = kl.zapyt(zapyt, storinka=s, rozmir=rozmir)
 
 
 def cmd_zvirka(a):
@@ -250,10 +277,11 @@ def cmd_zvirka(a):
         print(f'{sud}: EUR-Lex {len(usi)} (totalhits {total}, {sposib}); CELLAR {len(cellar)}; '
               f'лише в EUR-Lex {len(lyshe_e)}, лише в CELLAR {len(lyshe_c)}', flush=True)
     rez['vyklykiv'] = kl.vyklykiv
+    rez['maks_rozmir_storinky'] = kl.maks_rozmir or 1000
     json.dump(rez, open(a.vyhid, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if a.meta and os.path.exists(a.meta):
         m = json.load(open(a.meta, encoding='utf-8'))
-        m['zvirka_eurlex'] = {'chas': rez['chas'], 'vyklykiv': kl.vyklykiv,
+        m['zvirka_eurlex'] = {'chas': rez['chas'], 'vyklykiv': kl.vyklykiv, 'maks_rozmir_storinky': rez['maks_rozmir_storinky'],
                               **{s: {k: v for k, v in d.items() if not k.startswith('pryklady')} for s, d in rez['sudy'].items()}}
         json.dump(m, open(a.meta, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(f'викликів: {kl.vyklykiv}')
@@ -276,7 +304,7 @@ def main():
     p.add_argument('--perelik', default='robocha/perelik.jsonl.gz')
     p.add_argument('--vyhid', default='zvirka-eurlex.json')
     p.add_argument('--meta', help='meta.json, куди дописати підсумок звірки')
-    p.add_argument('--maks-vyklykiv', type=int, default=250)
+    p.add_argument('--maks-vyklykiv', type=int, default=400)
     a = ap.parse_args()
     try:
         sys.exit({'test': cmd_test, 'poshuk': cmd_poshuk, 'zvirka': cmd_zvirka}[a.cmd](a))

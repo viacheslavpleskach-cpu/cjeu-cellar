@@ -2,7 +2,7 @@ name: Пошук EUR-Lex
 
 # Запит до вебсервісу EUR-Lex (SOAP) з логіном і паролем власника із секретів EURLEX_KORYSTUVACH і EURLEX_PAROL.
 # Режими: test — тестовий набір (≈5 викликів); poshuk — запит zapyt; zvirka — звірка повноти переліку CELLAR
-# (з релізу kesh-tekstiv) з EUR-Lex (≈30 викликів, якщо видача стала; інакше за роками — до 250). Результат — у реліз eurlex-poshuk (файл ostannii.json, з run_id)
+# (з релізу kesh-tekstiv) з EUR-Lex (кількість викликів залежить від допустимого розміру сторінки; межа — 400). Результат — у реліз eurlex-poshuk (файл ostannii.json, з run_id)
 # і в підсумок запуску. Запускається лише вручну (workflow_dispatch), зокрема з чату проєкту.
 # Добовий ліміт облікового запису — 1000 викликів; за запуск — не більше maks_vyklykiv.
 
@@ -60,7 +60,7 @@ jobs:
             A=$(gh api repos/$GITHUB_REPOSITORY/releases/tags/kesh-tekstiv --jq '.assets[] | select(.name=="perelik.jsonl.gz") | .id')
             gh api repos/$GITHUB_REPOSITORY/releases/assets/$A -H "Accept: application/octet-stream" > perelik.jsonl.gz
             python3 -I cellar/eurlex.py zvirka --perelik perelik.jsonl.gz --vyhid rezultat.json \
-              --maks-vyklykiv "${{ inputs.maks_vyklykiv == '20' && '250' || inputs.maks_vyklykiv }}"
+              --maks-vyklykiv "${{ inputs.maks_vyklykiv == '20' && '400' || inputs.maks_vyklykiv }}"
           elif [ "$REZHYM" = test ] || [ -z "$ZAPYT" ]; then
             python3 -I cellar/eurlex.py test --vyhid rezultat.json
           else
