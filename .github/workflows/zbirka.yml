@@ -120,6 +120,14 @@ jobs:
           rm -rf zavantazheno
       - name: Індекс
         run: python3 -I cellar/zbir.py indeks --vyhid vydannia
+      - name: Звірка з EUR-Lex
+        continue-on-error: true
+        env:
+          EURLEX_KORYSTUVACH: ${{ secrets.EURLEX_KORYSTUVACH }}
+          EURLEX_PAROL: ${{ secrets.EURLEX_PAROL }}
+        run: |
+          if [ -z "$EURLEX_KORYSTUVACH" ]; then echo "секретів EUR-Lex немає — звірку пропущено"; exit 0; fi
+          python3 -I cellar/eurlex.py zvirka --perelik robocha/perelik.jsonl.gz --vyhid vydannia/zvirka-eurlex.json --meta vydannia/meta.json
       - name: Реліз shar-cellar
         run: |
           gh release view shar-cellar >/dev/null 2>&1 || gh release create shar-cellar --latest \

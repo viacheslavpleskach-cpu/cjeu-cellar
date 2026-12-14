@@ -200,16 +200,20 @@ def koshyk(celex):
 
 
 def plan(z):
-    """Які запити робити: (Accept, мова, розширення). XHTML через узгодження вмісту віддається лише для
-    документів нового конвеєра (є маніфестація xml); для старих — HTML."""
+    """Які запити робити: (Accept, мова, розширення). XHTML через узгодження вмісту віддається для документів
+    нового конвеєра (є маніфестація xml) — його першим; для решти першим HTML, а XHTML — запасним: старі документи
+    (fmx4 без xml) на XHTML часто дають 404, а частина з них на HTML дає 300 («кілька варіантів»), зате XHTML віддає."""
     p = []
     for mova, formaty in (('eng', z['formaty_en']), ('fra', z['formaty_fr'])):
-        if 'xhtml' in formaty and 'xml' in formaty:
-            p.append(('application/xhtml+xml', mova, 'html'))
-        if 'html' in formaty:
-            p.append(('text/html', mova, 'oldhtml'))
-        elif 'xhtml' in formaty and 'xml' not in formaty:
-            p.append(('text/html', mova, 'oldhtml'))  # старі документи: HTML віддається і без маніфестації html
+        f = set(formaty)
+        varianty = []
+        if 'xhtml' in f and 'xml' in f:
+            varianty.append(('application/xhtml+xml', mova, 'html'))
+        if 'html' in f or ('xhtml' in f and 'xml' not in f):
+            varianty.append(('text/html', mova, 'oldhtml'))  # старі документи: HTML віддається і без маніфестації html
+        if 'xhtml' in f and 'xml' not in f:
+            varianty.append(('application/xhtml+xml', mova, 'html'))  # запасний варіант (HTTP 300 на HTML)
+        p += varianty
     return p
 
 

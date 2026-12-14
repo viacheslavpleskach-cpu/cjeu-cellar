@@ -2,6 +2,7 @@
 EURLEX_KORYSTUVACH і EURLEX_PAROL і ніде не виводяться.
 
   python3 -I cellar/eurlex.py test --vyhid rezultat.json
+  python3 -I cellar/eurlex.py zvirka --perelik robocha/perelik.jsonl.gz --vyhid zvirka-eurlex.json [--meta vydannia/meta.json]
   python3 -I cellar/eurlex.py poshuk --zapyt 'Text ~ "independence of judges" AND DN = 6????CJ????' \
           [--storinok 1] [--rozmir 100] [--mova en] --vyhid rezultat.json
 
@@ -116,9 +117,11 @@ def rozibraty(xml_bytes):
                             if v is not None and (v.text or '').strip():
                                 r['nazva'] = v.text.strip()
                                 break
-                    vsi = ' '.join(x.itertext())
-                    m = CELEX_RE.findall(vsi)
-                    r['celex'] = next((c for c in m if c.startswith('6')), m[0] if m else '')
+                    if r['polia'].get('ID_CELEX'):
+                        r['celex'] = r['polia']['ID_CELEX'][0]
+                    else:
+                        m = CELEX_RE.findall(' '.join(x.itertext()))
+                        r['celex'] = next((c for c in m if c.startswith('6')), m[0] if m else '')
             vidp['rezultaty'].append(r)
     return vidp
 
@@ -207,6 +210,56 @@ def cmd_poshuk(a):
     return 0
 
 
+def _usi_celex(kl, zapyt, rozmir=1000):
+    """Усі CELEX за запитом посторінково. Повертає (множина, totalhits, викликів)."""
+    usi, total, s = set(), None, 1
+    while True:
+        v = kl.zapyt(zapyt, storinka=s, rozmir=rozmir)
+        total = v['totalhits'] or 0
+        nov = {r['celex'] for r in v['rezultaty'] if r['celex']}
+        usi |= nov
+        if not v['rezultaty'] or s * rozmir >= total:
+            return usi, total
+        s += 1
+
+
+def cmd_zvirka(a):
+    """Звірка повноти переліку CELLAR з EUR-Lex: рішення Суду (CJ) і Загального суду (TJ)."""
+    import gzip
+    perelik = {}
+    with gzip.open(a.perelik, 'rt', encoding='utf-8') as f:
+        for line in f:
+            z = json.loads(line)
+            perelik[z['celex']] = z
+    kl = Klient(maks_vyklykiv=a.maks_vyklykiv, interval=1.0)
+    rez = {'chas': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'sudy': {}}
+    for sud in ('CJ', 'TJ'):
+        cellar = {c for c in perelik if c[5:7] == sud}
+        usi, total = _usi_celex(kl, f'DN = 6????{sud}????')
+        sposib = 'odnym_zapytom'
+        if len(usi) < total:  # посторінкова видача без сталого порядку — добрати за роками
+            sposib = 'za_rokamy'
+            for rik in sorted({c[1:5] for c in cellar}):
+                u, _ = _usi_celex(kl, f'DN = 6{rik}{sud}????')
+                usi |= u
+        lyshe_e = sorted(usi - cellar)
+        lyshe_c = sorted(cellar - usi)
+        rez['sudy'][sud] = {'eurlex_totalhits': total, 'eurlex_unikalnykh': len(usi), 'cellar': len(cellar),
+                            'sposib': sposib, 'lyshe_eurlex': len(lyshe_e), 'lyshe_cellar': len(lyshe_c),
+                            'pryklady_lyshe_eurlex': lyshe_e[:200], 'pryklady_lyshe_cellar': lyshe_c[:200]}
+        print(f'{sud}: EUR-Lex {len(usi)} (totalhits {total}, {sposib}); CELLAR {len(cellar)}; '
+              f'лише в EUR-Lex {len(lyshe_e)}, лише в CELLAR {len(lyshe_c)}', flush=True)
+    rez['vyklykiv'] = kl.vyklykiv
+    json.dump(rez, open(a.vyhid, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if a.meta and os.path.exists(a.meta):
+        m = json.load(open(a.meta, encoding='utf-8'))
+        m['zvirka_eurlex'] = {'chas': rez['chas'], 'vyklykiv': kl.vyklykiv,
+                              **{s: {k: v for k, v in d.items() if not k.startswith('pryklady')} for s, d in rez['sudy'].items()}}
+        json.dump(m, open(a.meta, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print(f'викликів: {kl.vyklykiv}')
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
@@ -219,9 +272,14 @@ def main():
     p.add_argument('--mova', default='en')
     p.add_argument('--maks-vyklykiv', type=int, default=20)
     p.add_argument('--vyhid', default='rezultat.json')
+    p = sp.add_parser('zvirka', help='звірка повноти переліку CELLAR з EUR-Lex')
+    p.add_argument('--perelik', default='robocha/perelik.jsonl.gz')
+    p.add_argument('--vyhid', default='zvirka-eurlex.json')
+    p.add_argument('--meta', help='meta.json, куди дописати підсумок звірки')
+    p.add_argument('--maks-vyklykiv', type=int, default=250)
     a = ap.parse_args()
     try:
-        sys.exit({'test': cmd_test, 'poshuk': cmd_poshuk}[a.cmd](a))
+        sys.exit({'test': cmd_test, 'poshuk': cmd_poshuk, 'zvirka': cmd_zvirka}[a.cmd](a))
     except PomylkaEurlex as e:
         print(f'ПОМИЛКА: {e}', file=sys.stderr)
         sys.exit(2)

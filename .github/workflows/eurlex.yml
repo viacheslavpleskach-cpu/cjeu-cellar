@@ -1,13 +1,19 @@
 name: Пошук EUR-Lex
 
 # Запит до вебсервісу EUR-Lex (SOAP) з логіном і паролем власника із секретів EURLEX_KORYSTUVACH і EURLEX_PAROL.
-# Без запиту — тестовий набір (≈5 викликів). Результат — у реліз eurlex-poshuk (файл ostannii.json, з run_id)
+# Режими: test — тестовий набір (≈5 викликів); poshuk — запит zapyt; zvirka — звірка повноти переліку CELLAR
+# (з релізу kesh-tekstiv) з EUR-Lex (≈30 викликів, якщо видача стала; інакше за роками — до 250). Результат — у реліз eurlex-poshuk (файл ostannii.json, з run_id)
 # і в підсумок запуску. Запускається лише вручну (workflow_dispatch), зокрема з чату проєкту.
 # Добовий ліміт облікового запису — 1000 викликів; за запуск — не більше maks_vyklykiv.
 
 on:
   workflow_dispatch:
     inputs:
+      rezhym:
+        description: 'test, poshuk або zvirka'
+        type: choice
+        options: [test, poshuk, zvirka]
+        default: test
       zapyt:
         description: 'Запит мовою розширеного пошуку EUR-Lex (порожньо — тест)'
         default: ''
@@ -40,6 +46,7 @@ jobs:
       EURLEX_KORYSTUVACH: ${{ secrets.EURLEX_KORYSTUVACH }}
       EURLEX_PAROL: ${{ secrets.EURLEX_PAROL }}
       ZAPYT: ${{ inputs.zapyt }}
+      REZHYM: ${{ inputs.rezhym || 'test' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -49,7 +56,12 @@ jobs:
         id: zapyt
         run: |
           set +e
-          if [ -z "$ZAPYT" ]; then
+          if [ "$REZHYM" = zvirka ]; then
+            A=$(gh api repos/$GITHUB_REPOSITORY/releases/tags/kesh-tekstiv --jq '.assets[] | select(.name=="perelik.jsonl.gz") | .id')
+            gh api repos/$GITHUB_REPOSITORY/releases/assets/$A -H "Accept: application/octet-stream" > perelik.jsonl.gz
+            python3 -I cellar/eurlex.py zvirka --perelik perelik.jsonl.gz --vyhid rezultat.json \
+              --maks-vyklykiv "${{ inputs.maks_vyklykiv == '20' && '250' || inputs.maks_vyklykiv }}"
+          elif [ "$REZHYM" = test ] || [ -z "$ZAPYT" ]; then
             python3 -I cellar/eurlex.py test --vyhid rezultat.json
           else
             python3 -I cellar/eurlex.py poshuk --zapyt "$ZAPYT" --storinok "${{ inputs.storinok }}" \
