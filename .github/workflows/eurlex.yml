@@ -1,0 +1,79 @@
+name: Пошук EUR-Lex
+
+# Запит до вебсервісу EUR-Lex (SOAP) з логіном і паролем власника із секретів EURLEX_KORYSTUVACH і EURLEX_PAROL.
+# Без запиту — тестовий набір (≈5 викликів). Результат — у реліз eurlex-poshuk (файл ostannii.json, з run_id)
+# і в підсумок запуску. Запускається лише вручну (workflow_dispatch), зокрема з чату проєкту.
+# Добовий ліміт облікового запису — 1000 викликів; за запуск — не більше maks_vyklykiv.
+
+on:
+  workflow_dispatch:
+    inputs:
+      zapyt:
+        description: 'Запит мовою розширеного пошуку EUR-Lex (порожньо — тест)'
+        default: ''
+      storinok:
+        description: 'Скільки сторінок результатів'
+        default: '1'
+      rozmir:
+        description: 'Результатів на сторінку (до 1000)'
+        default: '100'
+      mova:
+        description: 'Мова пошуку (en, fr, de, …)'
+        default: 'en'
+      maks_vyklykiv:
+        description: 'Межа викликів за запуск'
+        default: '20'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: eurlex
+  cancel-in-progress: false
+
+jobs:
+  poshuk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EURLEX_KORYSTUVACH: ${{ secrets.EURLEX_KORYSTUVACH }}
+      EURLEX_PAROL: ${{ secrets.EURLEX_PAROL }}
+      ZAPYT: ${{ inputs.zapyt }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Запит
+        id: zapyt
+        run: |
+          set +e
+          if [ -z "$ZAPYT" ]; then
+            python3 -I cellar/eurlex.py test --vyhid rezultat.json
+          else
+            python3 -I cellar/eurlex.py poshuk --zapyt "$ZAPYT" --storinok "${{ inputs.storinok }}" \
+              --rozmir "${{ inputs.rozmir }}" --mova "${{ inputs.mova }}" \
+              --maks-vyklykiv "${{ inputs.maks_vyklykiv }}" --vyhid rezultat.json
+          fi
+          KOD=$?
+          echo "kod=$KOD" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Результат у реліз
+        if: hashFiles('rezultat.json') != ''
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          r = json.load(open('rezultat.json', encoding='utf-8'))
+          r['run_id'] = os.environ['GITHUB_RUN_ID']
+          json.dump(r, open('ostannii.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+          EOF
+          gh release view eurlex-poshuk >/dev/null 2>&1 || gh release create eurlex-poshuk --prerelease \
+            --title "Пошук EUR-Lex (службовий)" --notes "Результат останнього запиту до вебсервісу EUR-Lex (ostannii.json)."
+          gh release upload eurlex-poshuk ostannii.json --clobber
+          python3 -c "import json; print(json.dumps(json.load(open('ostannii.json')), ensure_ascii=False, indent=1)[:3500])" >> "$GITHUB_STEP_SUMMARY"
+      - name: Код завершення
+        if: steps.zapyt.outputs.kod != '0'
+        run: |
+          echo "::error::Запит до EUR-Lex завершився з помилкою (код ${{ steps.zapyt.outputs.kod }}) — див. журнал кроку «Запит»"
+          exit 1

@@ -44,6 +44,10 @@ python3 -I cellar/zbir.py teksty --hvylyn 10
 python3 -I cellar/zbir.py indeks --vyhid vydannia
 ```
 
+## Пошук у вебсервісі EUR-Lex
+
+Процес «Пошук EUR-Lex» (`.github/workflows/eurlex.yml`, лише вручну) і скрипт `cellar/eurlex.py` звертаються до вебсервісу EUR-Lex (SOAP) з логіном і паролем власника, що зберігаються лише в секретах Actions (`EURLEX_KORYSTUVACH`, `EURLEX_PAROL`) і ніде не виводяться. Вхід `zapyt` — запит мовою розширеного пошуку EUR-Lex (наприклад, `DN = 6????CJ???? AND Text ~ "independence of judges"`); без запиту виконується тестовий набір. Результат — у службовому релізі `eurlex-poshuk` (`ostannii.json` з `run_id`) і в підсумку запуску. Вебсервіс шукає, зокрема по тексту всіма мовами ЄС, але файлів документів не віддає. Добовий ліміт облікового запису — 1000 викликів; за запуск — не більше `maks_vyklykiv`.
+
 ## Відомі особливості CELLAR
 
 - Записів (work) рішень більше, ніж номерів CELEX: рахувати треба за CELEX.
