@@ -1,0 +1,136 @@
+name: Збірка шару CELLAR
+
+# Шар відкритих даних CELLAR (рішення Суду і Загального суду ЄС).
+# Щонеділі — оновлення (перелік за останні роки справ, нові тексти, індекс);
+# раз на квартал — повний перелік за всі роки.
+# Перше наповнення не вміщується в одне завдання (межа — 6 год), тому процес сам запускає
+# наступну «ланку», доки не завантажить усі тексти (не більше MAX_LANOK ланок).
+# Процес працює лише з цим репозиторієм: доступу до інших репозиторіїв він не має.
+
+on:
+  schedule:
+    - cron: '17 2 * * 0'
+    - cron: '43 1 1 1,4,7,10 *'
+  workflow_dispatch:
+    inputs:
+      rezhym:
+        description: 'tyzhnevyi — перелік за останні роки; povnyi — перелік за всі роки'
+        type: choice
+        options: [tyzhnevyi, povnyi]
+        default: tyzhnevyi
+      lanka:
+        description: 'Номер ланки (ставить сам процес)'
+        default: '1'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: zbirka-cellar
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  MAX_LANOK: '8'
+  LANKA: ${{ inputs.lanka || '1' }}
+  REZHYM: ${{ inputs.rezhym || (github.event.schedule == '43 1 1 1,4,7,10 *' && 'povnyi') || 'tyzhnevyi' }}
+
+jobs:
+  teksty:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    outputs:
+      zalyshok: ${{ steps.kesh.outputs.zalyshok }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          echo "POCHATOK=$(date +%s)" >> "$GITHUB_ENV"
+          pip install lxml
+      - name: Кеш текстів із релізу
+        run: |
+          mkdir -p kesh robocha zavantazheno
+          if gh release view kesh-tekstiv >/dev/null 2>&1; then
+            gh release download kesh-tekstiv -D zavantazheno --clobber
+            for t in zavantazheno/kesh-*.tar; do [ -f "$t" ] && tar -xf "$t" -C kesh; done
+            [ -f zavantazheno/zhurnal.json ] && cp zavantazheno/zhurnal.json kesh/
+            [ -f zavantazheno/perelik.jsonl.gz ] && cp zavantazheno/perelik.jsonl.gz robocha/
+          fi
+          rm -rf zavantazheno
+          du -sh kesh
+      - name: Перелік рішень
+        if: env.LANKA == '1'
+        run: |
+          if [ "$REZHYM" = povnyi ] || [ ! -f robocha/perelik.jsonl.gz ]; then
+            python3 -I cellar/zbir.py perelik
+          else
+            python3 -I cellar/zbir.py perelik --z-roku $(( $(date +%Y) - 3 ))
+          fi
+      - name: Тексти
+        run: |
+          HV=$(( 315 - ( $(date +%s) - POCHATOK ) / 60 ))
+          echo "бюджет: $HV хв"
+          python3 -I cellar/zbir.py teksty --hvylyn "$HV" --stan robocha/stan.json
+      - name: Кеш у реліз
+        id: kesh
+        if: always() && hashFiles('robocha/stan.json') != ''
+        run: |
+          gh release view kesh-tekstiv >/dev/null 2>&1 || gh release create kesh-tekstiv --prerelease \
+            --title "Кеш текстів (службовий)" \
+            --notes "Сирі тексти рішень із CELLAR (gzip) за групами років справ — для повторної збірки без нового завантаження. Не для користувачів: індекс — у релізі shar-cellar."
+          for k in $(python3 -c "import json; print(' '.join(json.load(open('robocha/stan.json'))['koshyky']))"); do
+            tar -cf "kesh-$k.tar" -C kesh "$k"
+            gh release upload kesh-tekstiv "kesh-$k.tar" --clobber
+            rm "kesh-$k.tar"
+          done
+          gh release upload kesh-tekstiv kesh/zhurnal.json robocha/perelik.jsonl.gz --clobber
+          Z=$(python3 -c "import json; print(json.load(open('robocha/stan.json'))['zalyshok'])")
+          echo "zalyshok=$Z" >> "$GITHUB_OUTPUT"
+          echo "### Ланка $LANKA: залишилося завантажити $Z" >> "$GITHUB_STEP_SUMMARY"
+
+  indeks:
+    needs: teksty
+    if: needs.teksty.outputs.zalyshok == '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install lxml
+      - name: Кеш текстів із релізу
+        run: |
+          mkdir -p kesh robocha zavantazheno
+          gh release download kesh-tekstiv -D zavantazheno --clobber
+          for t in zavantazheno/kesh-*.tar; do tar -xf "$t" -C kesh; done
+          cp zavantazheno/zhurnal.json kesh/
+          cp zavantazheno/perelik.jsonl.gz robocha/
+          rm -rf zavantazheno
+      - name: Індекс
+        run: python3 -I cellar/zbir.py indeks --vyhid vydannia
+      - name: Реліз shar-cellar
+        run: |
+          gh release view shar-cellar >/dev/null 2>&1 || gh release create shar-cellar --latest \
+            --title "Шар CELLAR" --notes "Індекс рішень Суду і Загального суду ЄС з відкритих даних CELLAR."
+          gh release upload shar-cellar vydannia/* --clobber
+          N=$(python3 -c "import json; m=json.load(open('vydannia/meta.json')); print(m['rishen'], m['zibrano'])")
+          gh release edit shar-cellar --notes "Індекс рішень Суду і Загального суду ЄС з відкритих даних CELLAR. Рішень і дата збірки: $N. Джерело: Бюро публікацій ЄС (CELLAR, EUR-Lex), © Європейський Союз; тексти рішень — Суд ЄС."
+          echo "### Індекс опубліковано: $N" >> "$GITHUB_STEP_SUMMARY"
+
+  dali:
+    needs: teksty
+    if: needs.teksty.result == 'success' && needs.teksty.outputs.zalyshok != '0' && needs.teksty.outputs.zalyshok != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Наступна ланка
+        run: |
+          if [ "$LANKA" -ge "$MAX_LANOK" ]; then
+            echo "::error::Досягнуто $MAX_LANOK ланок, а тексти ще не всі — потрібна перевірка"
+            exit 1
+          fi
+          gh workflow run zbirka.yml --repo "$GITHUB_REPOSITORY" --ref main -f rezhym=tyzhnevyi -f lanka=$(( LANKA + 1 ))
+          echo "### Запущено ланку $(( LANKA + 1 ))" >> "$GITHUB_STEP_SUMMARY"

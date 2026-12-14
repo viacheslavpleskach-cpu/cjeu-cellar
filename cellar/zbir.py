@@ -1,0 +1,442 @@
+"""Збирач шару CELLAR: рішення Суду і Загального суду ЄС із відкритих даних Бюро публікацій ЄС.
+
+Команди:
+  perelik  — перелік рішень і метадані через SPARQL (частинами: рік × суд, кожна частина звіряється з COUNT);
+  teksty   — тексти рішень (XHTML/HTML, англійською, французька — коли англійської немає) у кеш, у межах бюджету часу;
+  indeks   — індекси SQLite (метадані + тексти за пунктами окремо для Суду і Загального суду), meta.json.
+
+Запуск: python3 -I cellar/zbir.py <команда> [параметри]   (див. --help)
+Не більше 2 запитів на секунду, власний User-Agent без даних власника, кеш.
+
+Автор: В'ячеслав Плескач
+"""
+import argparse
+import csv
+import datetime as dt
+import gzip
+import hashlib
+import io
+import json
+import multiprocessing
+import os
+import shutil
+import sqlite3
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from punkty import rozbyty  # noqa: E402
+
+SPARQL = 'https://publications.europa.eu/webapi/rdf/sparql'
+CELEX_URL = 'https://publications.europa.eu/resource/celex/'
+UA = 'SDI-cjeu/1.0'
+INTERVAL = 0.5          # с між початками запитів (≤ 2 запити на секунду)
+SKHEMA = 1
+SUDY = {'CJ': 'Суд', 'TJ': 'Загальний суд'}
+DZHERELO = ('Бюро публікацій Європейського Союзу (CELLAR, EUR-Lex), © Європейський Союз; '
+            'тексти рішень — Суд Європейського Союзу')
+POVTORNO_DNIV = 30      # через скільки днів знову пробувати англійський текст, резюме чи відсутній текст
+
+_ostannii = [0.0]
+
+
+# ---------- HTTP ----------
+
+def zapyt(url, data=None, headers=None, timeout=120, sprob=4):
+    """GET/POST з обмеженням частоти і повторами. 404 → None."""
+    hdr = {'User-Agent': UA}
+    hdr.update(headers or {})
+    for i in range(sprob):
+        chekaty = _ostannii[0] + INTERVAL - time.monotonic()
+        if chekaty > 0:
+            time.sleep(chekaty)
+        _ostannii[0] = time.monotonic()
+        req = urllib.request.Request(url, data=data, headers=hdr)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            if e.code not in (429, 500, 502, 503, 504) or i == sprob - 1:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+            if i == sprob - 1:
+                raise
+        time.sleep(5 * 3 ** i)
+    return None
+
+
+def sparql(query):
+    data = urllib.parse.urlencode({'query': query}).encode()
+    raw = zapyt(SPARQL, data=data, headers={'Accept': 'text/csv',
+                                            'Content-Type': 'application/x-www-form-urlencoded'}, timeout=300)
+    return list(csv.DictReader(io.StringIO(raw.decode('utf-8'))))
+
+
+# ---------- perelik ----------
+
+Q_COUNT = '''PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
+SELECT ?sud (COUNT(DISTINCT ?celex) AS ?n) WHERE {
+ ?w cdm:work_has_resource-type <http://publications.europa.eu/resource/authority/resource-type/JUDG> ;
+    cdm:resource_legal_id_celex ?c .
+ BIND(STR(?c) AS ?celex) BIND(SUBSTR(?celex, 6, 2) AS ?sud)
+ FILTER(STRSTARTS(?celex, "6%(rik)d") && !CONTAINS(?celex, "_") && (?sud = "CJ" || ?sud = "TJ"))
+} GROUP BY ?sud'''
+
+# MIN/MAX по датах у цьому SPARQL дають хибні значення — дати беремо текстом і рахуємо в Python.
+Q_META = '''PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?celex (SAMPLE(?ecli0) AS ?ecli) (GROUP_CONCAT(DISTINCT STR(?d0);separator="|") AS ?data)
+ (GROUP_CONCAT(DISTINCT ?formS;separator="|") AS ?sklad) (GROUP_CONCAT(DISTINCT ?procS;separator="|") AS ?provadzhennia)
+ (GROUP_CONCAT(DISTINCT ?judgeN;separator="|") AS ?dopovidach) (GROUP_CONCAT(DISTINCT ?agN;separator="|") AS ?gen_advokat)
+ (GROUP_CONCAT(DISTINCT ?ctry;separator="|") AS ?derzhava) (GROUP_CONCAT(DISTINCT ?plang;separator="|") AS ?mova_provadzhennia)
+ (GROUP_CONCAT(DISTINCT ?rubL;separator="|") AS ?rubryky) (GROUP_CONCAT(DISTINCT ?citedC;separator="|") AS ?tsytuie)
+ (SAMPLE(?tEn) AS ?nazva_en) (SAMPLE(?tFr) AS ?nazva_fr) (GROUP_CONCAT(DISTINCT STR(?mod0);separator="|") AS ?zmineno)
+ (GROUP_CONCAT(DISTINCT ?mtEn;separator="|") AS ?formaty_en) (GROUP_CONCAT(DISTINCT ?mtFr;separator="|") AS ?formaty_fr)
+WHERE {
+ ?w cdm:work_has_resource-type <http://publications.europa.eu/resource/authority/resource-type/JUDG> ;
+    cdm:resource_legal_id_celex ?c ; cdm:work_date_document ?d0 .
+ BIND(STR(?c) AS ?celex)
+ FILTER(STRSTARTS(?celex, "%(prefix)s") && !CONTAINS(?celex, "_"))
+ OPTIONAL { ?w cdm:case-law_ecli ?ecli0 }
+ OPTIONAL { ?w <http://publications.europa.eu/ontology/cdm/cmr#lastModificationDate> ?mod0 }
+ OPTIONAL { ?w cdm:case-law_delivered_by_court-formation ?f . BIND(STRAFTER(STR(?f), "formjug/") AS ?formS) }
+ OPTIONAL { ?w cdm:case-law_has_procjur ?pj . BIND(STRAFTER(STR(?pj), "procjur/") AS ?procS) }
+ OPTIONAL { ?w cdm:case-law_delivered_by_judge ?j . ?j cdm:agent_name ?judgeN }
+ OPTIONAL { ?w cdm:case-law_delivered_by_advocate-general ?a . ?a cdm:agent_name ?agN }
+ OPTIONAL { ?w cdm:case-law_originates_in_country ?co . BIND(STRAFTER(STR(?co), "country/") AS ?ctry) }
+ OPTIONAL { ?w cdm:case-law_uses_procedure_language ?l . BIND(STRAFTER(STR(?l), "language/") AS ?plang) }
+ OPTIONAL { ?w cdm:case-law_is_about_concept_new_case-law ?r . ?r skos:prefLabel ?rubL FILTER(lang(?rubL) = "en") }
+ OPTIONAL { ?w cdm:work_cites_work ?cw . ?cw cdm:resource_legal_id_celex ?cc .
+            BIND(STR(?cc) AS ?citedC) FILTER(STRSTARTS(?citedC, "6")) }
+ OPTIONAL { ?e cdm:expression_belongs_to_work ?w ;
+               cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/ENG> ;
+               cdm:expression_title ?tEn }
+ OPTIONAL { ?e2 cdm:expression_belongs_to_work ?w ;
+               cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/FRA> ;
+               cdm:expression_title ?tFr }
+ OPTIONAL { ?e3 cdm:expression_belongs_to_work ?w ;
+               cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/ENG> .
+            ?m3 cdm:manifestation_manifests_expression ?e3 ; cdm:manifestation_type ?mt3 . BIND(STR(?mt3) AS ?mtEn) }
+ OPTIONAL { ?e4 cdm:expression_belongs_to_work ?w ;
+               cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/FRA> .
+            ?m4 cdm:manifestation_manifests_expression ?e4 ; cdm:manifestation_type ?mt4 . BIND(STR(?mt4) AS ?mtFr) }
+} GROUP BY ?celex'''
+
+SPYSKY = ('sklad', 'provadzhennia', 'dopovidach', 'gen_advokat', 'derzhava', 'mova_provadzhennia',
+          'rubryky', 'tsytuie', 'formaty_en', 'formaty_fr')
+
+
+def _zapys(r):
+    z = {'celex': r['celex'], 'ecli': r['ecli']}
+    for k in SPYSKY:
+        z[k] = sorted(filter(None, r[k].split('|')))
+    daty = sorted(filter(None, r['data'].split('|')))
+    z['data'] = daty[0][:10] if daty else ''
+    zm = sorted(filter(None, r['zmineno'].split('|')))
+    z['zmineno'] = zm[-1][:19] if zm else ''
+    z['nazva_en'] = r['nazva_en']
+    z['nazva_fr'] = r['nazva_fr']
+    return z
+
+
+def cmd_perelik(a):
+    rik_do = dt.date.today().year
+    rik_z = a.z_roku or 1954
+    zapysy = {}
+    if a.z_roku and os.path.exists(a.vyhid):
+        with gzip.open(a.vyhid, 'rt', encoding='utf-8') as f:
+            for line in f:
+                z = json.loads(line)
+                if int(z['celex'][1:5]) < rik_z:
+                    zapysy[z['celex']] = z
+        print(f'попередній перелік: {len(zapysy)} рішень до {rik_z} р. залишено без змін')
+    for rik in range(rik_z, rik_do + 1):
+        k = {x['sud']: int(x['n']) for x in sparql(Q_COUNT % {'rik': rik})}
+        for sud in ('CJ', 'TJ'):
+            n = k.get(sud, 0)
+            if not n:
+                continue
+            for sproba in range(3):
+                rows = sparql(Q_META % {'prefix': f'6{rik}{sud}'})
+                if len(rows) == n:
+                    break
+                print(f'  {rik} {sud}: отримано {len(rows)} замість {n}, повтор', flush=True)
+                time.sleep(15)
+            else:
+                sys.exit(f'ПОМИЛКА: {rik} {sud} — кількість не збігається з COUNT ({len(rows)} ≠ {n}); перелік не збережено')
+            for r in rows:
+                zapysy[r['celex']] = _zapys(r)
+            print(f'{rik} {sud}: {n}', flush=True)
+    os.makedirs(os.path.dirname(os.path.abspath(a.vyhid)), exist_ok=True)
+    tmp = a.vyhid + '.tmp'
+    with gzip.open(tmp, 'wt', encoding='utf-8') as f:
+        for c in sorted(zapysy):
+            f.write(json.dumps(zapysy[c], ensure_ascii=False) + '\n')
+    os.replace(tmp, a.vyhid)
+    print(f'перелік: {len(zapysy)} рішень → {a.vyhid}')
+
+
+def chytaty_perelik(shliakh):
+    with gzip.open(shliakh, 'rt', encoding='utf-8') as f:
+        return [json.loads(line) for line in f]
+
+
+# ---------- teksty ----------
+
+def koshyk(celex):
+    """Група кешу за роком справи (для архівів релізу kesh-tekstiv)."""
+    r = int(celex[1:5])
+    for mezha, nazva in ((1989, '1954-1989'), (1999, '1990-1999'), (2004, '2000-2004'), (2009, '2005-2009'),
+                         (2014, '2010-2014'), (2019, '2015-2019'), (2022, '2020-2022')):
+        if r <= mezha:
+            return nazva
+    return '2023-dali'
+
+
+def plan(z):
+    """Які запити робити: (Accept, мова, розширення). XHTML через узгодження вмісту віддається лише для
+    документів нового конвеєра (є маніфестація xml); для старих — HTML."""
+    p = []
+    for mova, formaty in (('eng', z['formaty_en']), ('fra', z['formaty_fr'])):
+        if 'xhtml' in formaty and 'xml' in formaty:
+            p.append(('application/xhtml+xml', mova, 'html'))
+        if 'html' in formaty:
+            p.append(('text/html', mova, 'oldhtml'))
+        elif 'xhtml' in formaty and 'xml' not in formaty:
+            p.append(('text/html', mova, 'oldhtml'))  # старі документи: HTML віддається і без маніфестації html
+    return p
+
+
+def _dniv(iso):
+    try:
+        return (dt.date.today() - dt.date.fromisoformat(iso[:10])).days
+    except (ValueError, TypeError):
+        return 10 ** 6
+
+
+def potribno(z, zh):
+    """Чи треба (ще раз) завантажувати текст."""
+    if not plan(z):
+        return False
+    j = zh.get(z['celex'])
+    if not j:
+        return True
+    ye_eng = bool(z['formaty_en'])
+    if j['stan'] == 'ok' and (j['mova'] == 'eng' or not ye_eng):
+        return False
+    return _dniv(j.get('sproba', '')) >= POVTORNO_DNIV
+
+
+def cmd_teksty(a):
+    perelik = chytaty_perelik(a.perelik)
+    zh_path = os.path.join(a.kesh, 'zhurnal.json')
+    zh = json.load(open(zh_path, encoding='utf-8')) if os.path.exists(zh_path) else {}
+    cherha = sorted((z for z in perelik if potribno(z, zh)), key=lambda z: z['data'], reverse=True)
+    print(f'у переліку {len(perelik)}; у черзі {len(cherha)}', flush=True)
+    kinets = time.monotonic() + a.hvylyn * 60
+    zrobleno, zmineni_koshyky = 0, set()
+    sohodni = dt.date.today().isoformat()
+
+    def zberehty():
+        tmp = zh_path + '.tmp'
+        json.dump(zh, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, sort_keys=True)
+        os.replace(tmp, zh_path)
+
+    for z in cherha:
+        if time.monotonic() > kinets:
+            break
+        c = z['celex']
+        stare = zh.get(c)
+        kraschyi = None   # (дані, мова, розширення, результат розбиття)
+        for accept, mova, ext in plan(z):
+            if stare and stare['stan'] == 'ok' and stare['mova'] == mova:
+                break  # далі в плані — те, що вже є
+            dani = zapyt(CELEX_URL + c, headers={'Accept': accept, 'Accept-Language': mova})
+            if not dani or len(dani) < 2000:
+                continue
+            r = rozbyty(dani)
+            if r['punkty']:
+                kraschyi = (dani, mova, ext, r)
+                break
+            if kraschyi is None:
+                kraschyi = (dani, mova, ext, r)  # лише резюме — запам'ятати як запасне
+        zapys = dict(stare or {})
+        zapys['sproba'] = sohodni
+        if kraschyi and (kraschyi[3]['punkty'] or not (stare and stare['stan'] == 'ok')):
+            dani, mova, ext, r = kraschyi
+            k = koshyk(c)
+            os.makedirs(os.path.join(a.kesh, k), exist_ok=True)
+            for f in (stare or {}).get('f', '').split('|'):
+                if f and os.path.exists(os.path.join(a.kesh, f)):
+                    os.remove(os.path.join(a.kesh, f))
+            f = f'{k}/{c}.{mova}.{ext}.gz'
+            with gzip.open(os.path.join(a.kesh, f), 'wb', compresslevel=6) as g:
+                g.write(dani)
+            zapys.update({'f': f, 'mova': mova, 'format': r['format'], 'k': len(r['punkty']),
+                          'stan': 'ok' if r['punkty'] else 'reziume'})
+            zmineni_koshyky.add(k)
+        elif not stare:
+            zapys.update({'f': '', 'mova': '', 'format': '', 'k': 0, 'stan': 'nema'})
+        zh[c] = zapys
+        zrobleno += 1
+        if zrobleno % 200 == 0:
+            zberehty()
+            print(f'  {zrobleno}/{len(cherha)}', flush=True)
+    zberehty()
+    zalyshok = sum(1 for z in perelik if potribno(z, zh) and not zh.get(z['celex'], {}).get('sproba') == sohodni)
+    print(f'опрацьовано {zrobleno}; залишилося {zalyshok}; змінені групи кешу: {", ".join(sorted(zmineni_koshyky)) or "—"}')
+    if a.stan:
+        json.dump({'oprats': zrobleno, 'zalyshok': zalyshok, 'koshyky': sorted(zmineni_koshyky)},
+                  open(a.stan, 'w', encoding='utf-8'))
+
+
+# ---------- indeks ----------
+
+def sprava(celex):
+    # 62019CJ0791 -> C-791/19; 62013TJ0088 -> T-88/13
+    sud = {'C': 'C', 'T': 'T'}.get(celex[5], celex[5])
+    try:
+        return f'{sud}-{int(celex[7:11])}/{celex[3:5]}'
+    except ValueError:
+        return celex
+
+
+def _nazva(z):
+    t = z['nazva_en'] or z['nazva_fr']
+    ch = [x.strip() for x in t.split('#')]
+    nazva = ch[0] if ch else ''
+    storony = ch[1] if len(ch) > 1 else ''
+    kl = ch[2] if len(ch) > 2 and not ch[2].lower().startswith(('case ', 'affaire ', 'joined', 'jointes')) else ''
+    return nazva, storony, kl, 'eng' if z['nazva_en'] else ('fra' if z['nazva_fr'] else '')
+
+
+def _rozibraty(args):
+    c, shliakh = args
+    with gzip.open(shliakh, 'rb') as g:
+        return c, rozbyty(g.read())
+
+
+def cmd_indeks(a):
+    perelik = chytaty_perelik(a.perelik)
+    zh = json.load(open(os.path.join(a.kesh, 'zhurnal.json'), encoding='utf-8'))
+    os.makedirs(a.vyhid, exist_ok=True)
+    shliakhy = {s: os.path.join(a.vyhid, n) for s, n in
+                (('meta', 'cellar-meta.sqlite'), ('C', 'cellar-punkty-C.sqlite'), ('T', 'cellar-punkty-T.sqlite'))}
+    for p in shliakhy.values():
+        if os.path.exists(p):
+            os.remove(p)
+    meta = sqlite3.connect(shliakhy['meta'])
+    meta.executescript('''
+    CREATE TABLE rishennia(celex TEXT PRIMARY KEY, ecli TEXT, sprava TEXT, sud TEXT, data TEXT, sklad TEXT,
+      provadzhennia TEXT, dopovidach TEXT, gen_advokat TEXT, derzhava TEXT, mova_provadzhennia TEXT, rubryky TEXT,
+      nazva TEXT, storony TEXT, kliuchovi_slova TEXT, nazva_mova TEXT, tekst_mova TEXT, tekst_format TEXT,
+      tekst_stan TEXT, vytiah INTEGER, k_punktiv INTEGER, rezoliutyvna TEXT, zmineno TEXT);
+    CREATE TABLE posylannia(z TEXT, na TEXT);
+    CREATE VIRTUAL TABLE rishennia_fts USING fts5(celex UNINDEXED, nazva, storony, kliuchovi_slova, rubryky,
+      tokenize='unicode61 remove_diacritics 2');
+    ''')
+    punkty_db = {}
+    for s in ('C', 'T'):
+        db = sqlite3.connect(shliakhy[s])
+        db.executescript('''
+        CREATE TABLE punkty(celex TEXT, n INTEGER, rozdil TEXT, tekst TEXT);
+        CREATE VIRTUAL TABLE punkty_fts USING fts5(tekst, content='punkty', content_rowid='rowid',
+          tokenize='unicode61 remove_diacritics 2');
+        ''')
+        punkty_db[s] = db
+    zavdannia = [(z['celex'], os.path.join(a.kesh, zh[z['celex']]['f'])) for z in perelik
+                 if zh.get(z['celex'], {}).get('f') and os.path.exists(os.path.join(a.kesh, zh[z['celex']]['f']))]
+    rozbyto = {}
+    with multiprocessing.Pool(max(1, os.cpu_count() or 1)) as pool:
+        for i, (c, r) in enumerate(pool.imap_unordered(_rozibraty, zavdannia, chunksize=16), 1):
+            rozbyto[c] = r
+            if i % 2000 == 0:
+                print(f'  розбито {i}/{len(zavdannia)}', flush=True)
+    stat = {'rishen': 0, 'za_sudom': {}, 'tekst_stan': {}, 'tekst_mova': {}, 'tekst_format': {}, 'punktiv': 0,
+            'vytiahiv': 0, 'posylan': 0}
+
+    def dodaty(d, k):
+        d[k] = d.get(k, 0) + 1
+
+    for z in perelik:
+        c = z['celex']
+        j = zh.get(c, {})
+        r = rozbyto.get(c, {'format': '', 'punkty': [], 'rezoliutyvna': '', 'vytiah': False})
+        nazva, storony, kl, nm = _nazva(z)
+        stan = j.get('stan') or ('nema' if not plan(z) else 'ne_zavantazheno')
+        if stan == 'ok' and not r['punkty']:
+            stan = 'reziume'
+        sud = c[5:7]
+        meta.execute('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
+            c, z['ecli'], sprava(c), SUDY.get(sud, sud), z['data'], '|'.join(z['sklad']), '|'.join(z['provadzhennia']),
+            '|'.join(z['dopovidach']), '|'.join(z['gen_advokat']), '|'.join(z['derzhava']),
+            '|'.join(z['mova_provadzhennia']), '|'.join(z['rubryky']), nazva, storony, kl, nm, j.get('mova', ''),
+            r['format'], stan, int(r['vytiah']), len(r['punkty']), r['rezoliutyvna'], z['zmineno']))
+        meta.execute('INSERT INTO rishennia_fts VALUES (?,?,?,?,?)', (c, nazva, storony, kl, ' | '.join(z['rubryky'])))
+        for na in z['tsytuie']:
+            meta.execute('INSERT INTO posylannia VALUES (?,?)', (c, na))
+        stat['posylan'] += len(z['tsytuie'])
+        db = punkty_db['C' if sud == 'CJ' else 'T']
+        db.executemany('INSERT INTO punkty VALUES (?,?,?,?)', [(c, p['n'], p['rozdil'], p['tekst']) for p in r['punkty']])
+        stat['rishen'] += 1
+        stat['punktiv'] += len(r['punkty'])
+        stat['vytiahiv'] += int(r['vytiah'])
+        dodaty(stat['za_sudom'], SUDY.get(sud, sud))
+        dodaty(stat['tekst_stan'], stan)
+        if j.get('mova'):
+            dodaty(stat['tekst_mova'], j['mova'])
+        if r['format']:
+            dodaty(stat['tekst_format'], r['format'])
+    meta.executescript('CREATE INDEX i_pos_na ON posylannia(na); CREATE INDEX i_pos_z ON posylannia(z);'
+                       'CREATE INDEX i_r_data ON rishennia(data); CREATE INDEX i_r_ecli ON rishennia(ecli);')
+    meta.commit()
+    meta.execute('VACUUM')
+    meta.close()
+    for db in punkty_db.values():
+        db.execute("INSERT INTO punkty_fts(punkty_fts) VALUES('rebuild')")
+        db.execute('CREATE INDEX i_p ON punkty(celex, n)')
+        db.commit()
+        db.execute('VACUUM')
+        db.close()
+    fajly = {}
+    for p in shliakhy.values():
+        gz = p + '.gz'
+        with open(p, 'rb') as src, gzip.open(gz, 'wb', compresslevel=6) as dst:
+            shutil.copyfileobj(src, dst, 1 << 20)
+        h = hashlib.sha256(open(gz, 'rb').read()).hexdigest()
+        fajly[os.path.basename(gz)] = {'bait': os.path.getsize(gz), 'bait_rozpakovano': os.path.getsize(p), 'sha256': h}
+        os.remove(p)
+    shutil.copy(a.perelik, os.path.join(a.vyhid, 'perelik.jsonl.gz'))
+    m = {'dzherelo': DZHERELO, 'zminy': 'тексти розбито на пункти, пробіли нормалізовано; зміст не змінено',
+         'skhema': SKHEMA, 'zibrano': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+         'ostannia_data_rishennia': max((z['data'] for z in perelik), default=''), **stat, 'fajly': fajly}
+    json.dump(m, open(os.path.join(a.vyhid, 'meta.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print(json.dumps({k: v for k, v in m.items() if k != 'fajly'}, ensure_ascii=False))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = ap.add_subparsers(dest='cmd', required=True)
+    p = sp.add_parser('perelik', help='перелік рішень і метадані')
+    p.add_argument('--vyhid', default='robocha/perelik.jsonl.gz')
+    p.add_argument('--z-roku', type=int, help='оновити лише роки справ від цього (решта — з попереднього переліку)')
+    p = sp.add_parser('teksty', help='тексти рішень у кеш')
+    p.add_argument('--perelik', default='robocha/perelik.jsonl.gz')
+    p.add_argument('--kesh', default='kesh')
+    p.add_argument('--hvylyn', type=float, default=240, help='бюджет часу, хв')
+    p.add_argument('--stan', help='куди записати підсумок (JSON)')
+    p = sp.add_parser('indeks', help='індекси SQLite і meta.json')
+    p.add_argument('--perelik', default='robocha/perelik.jsonl.gz')
+    p.add_argument('--kesh', default='kesh')
+    p.add_argument('--vyhid', default='vydannia')
+    a = ap.parse_args()
+    {'perelik': cmd_perelik, 'teksty': cmd_teksty, 'indeks': cmd_indeks}[a.cmd](a)
+
+
+if __name__ == '__main__':
+    main()
