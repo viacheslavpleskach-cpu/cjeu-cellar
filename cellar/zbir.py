@@ -38,6 +38,7 @@ SKHEMA = 1
 SUDY = {'CJ': 'Суд', 'TJ': 'Загальний суд'}
 DZHERELO = ('Бюро публікацій Європейського Союзу (CELLAR, EUR-Lex), © Європейський Союз; '
             'тексти рішень — Суд Європейського Союзу')
+MAKS_POMYLOK_POSPIL = 25  # стільки документів поспіль з помилкою — сервер недоступний, ланку зупинити
 POVTORNO_DNIV = 30      # через скільки днів знову пробувати англійський текст, резюме чи відсутній текст
 
 _ostannii = [0.0]
@@ -226,6 +227,8 @@ def potribno(z, zh):
     j = zh.get(z['celex'])
     if not j:
         return True
+    if j['stan'] == 'pomylka':
+        return j.get('sproba') != dt.date.today().isoformat()  # помилка сервера — знову в наступному запуску
     ye_eng = bool(z['formaty_en'])
     if j['stan'] == 'ok' and (j['mova'] == 'eng' or not ye_eng):
         return False
@@ -234,6 +237,7 @@ def potribno(z, zh):
 
 def cmd_teksty(a):
     perelik = chytaty_perelik(a.perelik)
+    os.makedirs(a.kesh, exist_ok=True)
     zh_path = os.path.join(a.kesh, 'zhurnal.json')
     zh = json.load(open(zh_path, encoding='utf-8')) if os.path.exists(zh_path) else {}
     cherha = sorted((z for z in perelik if potribno(z, zh)), key=lambda z: z['data'], reverse=True)
@@ -247,16 +251,41 @@ def cmd_teksty(a):
         json.dump(zh, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, sort_keys=True)
         os.replace(tmp, zh_path)
 
+    pomylok, pomylok_pospil, prychyna_zupynky = 0, 0, ''
+    try:
+        zrobleno, pomylok, pomylok_pospil, prychyna_zupynky = _teksty_tsykl(
+            a, cherha, zh, kinets, sohodni, zmineni_koshyky, zberehty)
+    finally:
+        zberehty()
+        zalyshok = sum(1 for z in perelik if potribno(z, zh) and not zh.get(z['celex'], {}).get('sproba') == sohodni)
+        print(f'опрацьовано {zrobleno}; з помилкою сервера {pomylok}; залишилося {zalyshok}; '
+              f'змінені групи кешу: {", ".join(sorted(zmineni_koshyky)) or "—"}'
+              + (f'; ланку зупинено: {prychyna_zupynky}' if prychyna_zupynky else ''))
+        if a.stan:
+            json.dump({'oprats': zrobleno, 'pomylok': pomylok, 'zalyshok': zalyshok,
+                       'koshyky': sorted(zmineni_koshyky), 'zupynka': prychyna_zupynky},
+                      open(a.stan, 'w', encoding='utf-8'), ensure_ascii=False)
+
+
+def _teksty_tsykl(a, cherha, zh, kinets, sohodni, zmineni_koshyky, zberehty):
+    zrobleno, pomylok, pomylok_pospil = 0, 0, 0
     for z in cherha:
         if time.monotonic() > kinets:
             break
+        if pomylok_pospil >= MAKS_POMYLOK_POSPIL:
+            return zrobleno, pomylok, pomylok_pospil, f'{pomylok_pospil} документів поспіль з помилкою сервера'
         c = z['celex']
         stare = zh.get(c)
         kraschyi = None   # (дані, мова, розширення, результат розбиття)
+        pomylka = ''
         for accept, mova, ext in plan(z):
             if stare and stare['stan'] == 'ok' and stare['mova'] == mova:
                 break  # далі в плані — те, що вже є
-            dani = zapyt(CELEX_URL + c, headers={'Accept': accept, 'Accept-Language': mova})
+            try:
+                dani = zapyt(CELEX_URL + c, headers={'Accept': accept, 'Accept-Language': mova})
+            except Exception as e:  # 5xx після повторів, обрив з'єднання — пробувати наступний варіант
+                pomylka = f'{type(e).__name__}: {str(e)[:80]}'
+                continue
             if not dani or len(dani) < 2000:
                 continue
             r = rozbyty(dani)
@@ -280,19 +309,23 @@ def cmd_teksty(a):
             zapys.update({'f': f, 'mova': mova, 'format': r['format'], 'k': len(r['punkty']),
                           'stan': 'ok' if r['punkty'] else 'reziume'})
             zmineni_koshyky.add(k)
+        elif pomylka and not (stare and stare['stan'] in ('ok', 'reziume')):
+            zapys.update({'f': '', 'mova': '', 'format': '', 'k': 0, 'stan': 'pomylka', 'pomylka': pomylka})
         elif not stare:
             zapys.update({'f': '', 'mova': '', 'format': '', 'k': 0, 'stan': 'nema'})
+        if pomylka and not kraschyi:
+            pomylok += 1
+            pomylok_pospil += 1
+            print(f'  {c}: {pomylka}', flush=True)
+        else:
+            pomylok_pospil = 0
+            zapys.pop('pomylka', None)
         zh[c] = zapys
         zrobleno += 1
         if zrobleno % 200 == 0:
             zberehty()
             print(f'  {zrobleno}/{len(cherha)}', flush=True)
-    zberehty()
-    zalyshok = sum(1 for z in perelik if potribno(z, zh) and not zh.get(z['celex'], {}).get('sproba') == sohodni)
-    print(f'опрацьовано {zrobleno}; залишилося {zalyshok}; змінені групи кешу: {", ".join(sorted(zmineni_koshyky)) or "—"}')
-    if a.stan:
-        json.dump({'oprats': zrobleno, 'zalyshok': zalyshok, 'koshyky': sorted(zmineni_koshyky)},
-                  open(a.stan, 'w', encoding='utf-8'))
+    return zrobleno, pomylok, pomylok_pospil, ''
 
 
 # ---------- indeks ----------

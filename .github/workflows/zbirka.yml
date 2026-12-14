@@ -43,8 +43,8 @@ jobs:
     outputs:
       zalyshok: ${{ steps.kesh.outputs.zalyshok }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: |
@@ -88,8 +88,16 @@ jobs:
           done
           gh release upload kesh-tekstiv kesh/zhurnal.json robocha/perelik.jsonl.gz --clobber
           Z=$(python3 -c "import json; print(json.load(open('robocha/stan.json'))['zalyshok'])")
+          P=$(python3 -c "import json; print(json.load(open('robocha/stan.json')).get('pomylok', 0))")
+          ZUP=$(python3 -c "import json; print(json.load(open('robocha/stan.json')).get('zupynka', ''))")
           echo "zalyshok=$Z" >> "$GITHUB_OUTPUT"
-          echo "### Ланка $LANKA: залишилося завантажити $Z" >> "$GITHUB_STEP_SUMMARY"
+          echo "zupynka=$ZUP" >> "$GITHUB_OUTPUT"
+          echo "### Ланка $LANKA: залишилося завантажити $Z; з помилкою сервера $P${ZUP:+; зупинено: $ZUP}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Сервер недоступний
+        if: steps.kesh.outputs.zupynka != ''
+        run: |
+          echo "::error::Ланку зупинено: ${{ steps.kesh.outputs.zupynka }}. Кеш збережено; наступну ланку не запущено — перезапустити вручну, коли CELLAR відповідатиме."
+          exit 1
 
   indeks:
     needs: teksty
@@ -97,8 +105,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: pip install lxml
