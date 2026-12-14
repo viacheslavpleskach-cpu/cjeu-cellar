@@ -35,6 +35,10 @@ CELEX_URL = 'https://publications.europa.eu/resource/celex/'
 UA = 'SDI-cjeu/1.0'
 INTERVAL = 0.5          # с між початками запитів (≤ 2 запити на секунду)
 SKHEMA = 1
+# Рішення: JUDG і JUDG_EXTRACT (рішення, опубліковані витягом; 196 рішень Загального суду станом на 14.12.2026)
+TYPY = ('<http://publications.europa.eu/resource/authority/resource-type/JUDG>',
+        '<http://publications.europa.eu/resource/authority/resource-type/JUDG_EXTRACT>')
+VALUES_TYPY = 'VALUES ?typ { ' + ' '.join(TYPY) + ' }'
 SUDY = {'CJ': 'Суд', 'TJ': 'Загальний суд'}
 DZHERELO = ('Бюро публікацій Європейського Союзу (CELLAR, EUR-Lex), © Європейський Союз; '
             'тексти рішень — Суд Європейського Союзу')
@@ -82,7 +86,8 @@ def sparql(query):
 
 Q_COUNT = '''PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
 SELECT ?sud (COUNT(DISTINCT ?celex) AS ?n) WHERE {
- ?w cdm:work_has_resource-type <http://publications.europa.eu/resource/authority/resource-type/JUDG> ;
+ %(typy)s
+ ?w cdm:work_has_resource-type ?typ ;
     cdm:resource_legal_id_celex ?c .
  BIND(STR(?c) AS ?celex) BIND(SUBSTR(?celex, 6, 2) AS ?sud)
  FILTER(STRSTARTS(?celex, "6%(rik)d") && !CONTAINS(?celex, "_") && (?sud = "CJ" || ?sud = "TJ"))
@@ -98,8 +103,10 @@ SELECT ?celex (SAMPLE(?ecli0) AS ?ecli) (GROUP_CONCAT(DISTINCT STR(?d0);separato
  (GROUP_CONCAT(DISTINCT ?rubL;separator="|") AS ?rubryky) (GROUP_CONCAT(DISTINCT ?citedC;separator="|") AS ?tsytuie)
  (SAMPLE(?tEn) AS ?nazva_en) (SAMPLE(?tFr) AS ?nazva_fr) (GROUP_CONCAT(DISTINCT STR(?mod0);separator="|") AS ?zmineno)
  (GROUP_CONCAT(DISTINCT ?mtEn;separator="|") AS ?formaty_en) (GROUP_CONCAT(DISTINCT ?mtFr;separator="|") AS ?formaty_fr)
+ (GROUP_CONCAT(DISTINCT STRAFTER(STR(?typ), "resource-type/");separator="|") AS ?vyd)
 WHERE {
- ?w cdm:work_has_resource-type <http://publications.europa.eu/resource/authority/resource-type/JUDG> ;
+ %(typy)s
+ ?w cdm:work_has_resource-type ?typ ;
     cdm:resource_legal_id_celex ?c ; cdm:work_date_document ?d0 .
  BIND(STR(?c) AS ?celex)
  FILTER(STRSTARTS(?celex, "%(prefix)s") && !CONTAINS(?celex, "_"))
@@ -129,7 +136,7 @@ WHERE {
 } GROUP BY ?celex'''
 
 SPYSKY = ('sklad', 'provadzhennia', 'dopovidach', 'gen_advokat', 'derzhava', 'mova_provadzhennia',
-          'rubryky', 'tsytuie', 'formaty_en', 'formaty_fr')
+          'rubryky', 'tsytuie', 'formaty_en', 'formaty_fr', 'vyd')
 
 
 def _zapys(r):
@@ -157,13 +164,13 @@ def cmd_perelik(a):
                     zapysy[z['celex']] = z
         print(f'попередній перелік: {len(zapysy)} рішень до {rik_z} р. залишено без змін')
     for rik in range(rik_z, rik_do + 1):
-        k = {x['sud']: int(x['n']) for x in sparql(Q_COUNT % {'rik': rik})}
+        k = {x['sud']: int(x['n']) for x in sparql(Q_COUNT % {'rik': rik, 'typy': VALUES_TYPY})}
         for sud in ('CJ', 'TJ'):
             n = k.get(sud, 0)
             if not n:
                 continue
             for sproba in range(3):
-                rows = sparql(Q_META % {'prefix': f'6{rik}{sud}'})
+                rows = sparql(Q_META % {'prefix': f'6{rik}{sud}', 'typy': VALUES_TYPY})
                 if len(rows) == n:
                     break
                 print(f'  {rik} {sud}: отримано {len(rows)} замість {n}, повтор', flush=True)
@@ -372,7 +379,7 @@ def cmd_indeks(a):
     CREATE TABLE rishennia(celex TEXT PRIMARY KEY, ecli TEXT, sprava TEXT, sud TEXT, data TEXT, sklad TEXT,
       provadzhennia TEXT, dopovidach TEXT, gen_advokat TEXT, derzhava TEXT, mova_provadzhennia TEXT, rubryky TEXT,
       nazva TEXT, storony TEXT, kliuchovi_slova TEXT, nazva_mova TEXT, tekst_mova TEXT, tekst_format TEXT,
-      tekst_stan TEXT, vytiah INTEGER, k_punktiv INTEGER, rezoliutyvna TEXT, zmineno TEXT);
+      tekst_stan TEXT, vytiah INTEGER, k_punktiv INTEGER, rezoliutyvna TEXT, zmineno TEXT, vyd TEXT);
     CREATE TABLE posylannia(z TEXT, na TEXT);
     CREATE VIRTUAL TABLE rishennia_fts USING fts5(celex UNINDEXED, nazva, storony, kliuchovi_slova, rubryky,
       tokenize='unicode61 remove_diacritics 2');
@@ -409,11 +416,12 @@ def cmd_indeks(a):
         if stan == 'ok' and not r['punkty']:
             stan = 'reziume'
         sud = c[5:7]
-        meta.execute('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
+        meta.execute('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
             c, z['ecli'], sprava(c), SUDY.get(sud, sud), z['data'], '|'.join(z['sklad']), '|'.join(z['provadzhennia']),
             '|'.join(z['dopovidach']), '|'.join(z['gen_advokat']), '|'.join(z['derzhava']),
             '|'.join(z['mova_provadzhennia']), '|'.join(z['rubryky']), nazva, storony, kl, nm, j.get('mova', ''),
-            r['format'], stan, int(r['vytiah']), len(r['punkty']), r['rezoliutyvna'], z['zmineno']))
+            r['format'], stan, int(r['vytiah']), len(r['punkty']), r['rezoliutyvna'], z['zmineno'],
+            '|'.join(z.get('vyd') or ['JUDG'])))
         meta.execute('INSERT INTO rishennia_fts VALUES (?,?,?,?,?)', (c, nazva, storony, kl, ' | '.join(z['rubryky'])))
         for na in z['tsytuie']:
             meta.execute('INSERT INTO posylannia VALUES (?,?)', (c, na))

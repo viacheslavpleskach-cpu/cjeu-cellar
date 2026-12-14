@@ -251,37 +251,41 @@ def _usi_celex(kl, zapyt, rozmir=1000):
 
 
 def cmd_zvirka(a):
-    """Звірка повноти переліку CELLAR з EUR-Lex: рішення Суду (CJ) і Загального суду (TJ)."""
+    """Звірка повноти переліку CELLAR з EUR-Lex: рішення Суду (CJ) і Загального суду (TJ), за роками справ
+    (запит DN = 6РРРР<суд>* — разом із номерами з суфіксом «(01)»; так видача не впирається в межу EUR-Lex
+    у 10 000 результатів на пошук)."""
     import gzip
     perelik = {}
     with gzip.open(a.perelik, 'rt', encoding='utf-8') as f:
         for line in f:
             z = json.loads(line)
             perelik[z['celex']] = z
+    rik_z = a.z_roku or 1954
+    rik_do = dt.date.today().year
     kl = Klient(maks_vyklykiv=a.maks_vyklykiv, interval=1.0)
-    rez = {'chas': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'sudy': {}}
+    rez = {'chas': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'roky': [rik_z, rik_do], 'sudy': {}}
     for sud in ('CJ', 'TJ'):
-        cellar = {c for c in perelik if c[5:7] == sud}
-        usi, total = _usi_celex(kl, f'DN = 6????{sud}????')
-        sposib = 'odnym_zapytom'
-        if len(usi) < total:  # посторінкова видача без сталого порядку — добрати за роками
-            sposib = 'za_rokamy'
-            for rik in sorted({c[1:5] for c in cellar}):
-                u, _ = _usi_celex(kl, f'DN = 6{rik}{sud}????')
-                usi |= u
+        cellar = {c for c in perelik if c[5:7] == sud and rik_z <= int(c[1:5]) <= rik_do}
+        usi, total, dubli = set(), 0, 0
+        for rik in range(rik_z, rik_do + 1):
+            u, t = _usi_celex(kl, f'DN = 6{rik}{sud}*')
+            usi |= u
+            total += t
+            dubli += max(0, t - len(u))
         lyshe_e = sorted(usi - cellar)
         lyshe_c = sorted(cellar - usi)
         rez['sudy'][sud] = {'eurlex_totalhits': total, 'eurlex_unikalnykh': len(usi), 'cellar': len(cellar),
-                            'sposib': sposib, 'lyshe_eurlex': len(lyshe_e), 'lyshe_cellar': len(lyshe_c),
+                            'povtoriv_u_vydachi': dubli, 'lyshe_eurlex': len(lyshe_e), 'lyshe_cellar': len(lyshe_c),
                             'pryklady_lyshe_eurlex': lyshe_e[:200], 'pryklady_lyshe_cellar': lyshe_c[:200]}
-        print(f'{sud}: EUR-Lex {len(usi)} (totalhits {total}, {sposib}); CELLAR {len(cellar)}; '
+        print(f'{sud} ({rik_z}–{rik_do}): EUR-Lex {len(usi)} (totalhits {total}); CELLAR {len(cellar)}; '
               f'лише в EUR-Lex {len(lyshe_e)}, лише в CELLAR {len(lyshe_c)}', flush=True)
     rez['vyklykiv'] = kl.vyklykiv
     rez['maks_rozmir_storinky'] = kl.maks_rozmir or 1000
     json.dump(rez, open(a.vyhid, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if a.meta and os.path.exists(a.meta):
         m = json.load(open(a.meta, encoding='utf-8'))
-        m['zvirka_eurlex'] = {'chas': rez['chas'], 'vyklykiv': kl.vyklykiv, 'maks_rozmir_storinky': rez['maks_rozmir_storinky'],
+        m['zvirka_eurlex'] = {'chas': rez['chas'], 'roky': rez['roky'], 'vyklykiv': kl.vyklykiv,
+                              'maks_rozmir_storinky': rez['maks_rozmir_storinky'],
                               **{s: {k: v for k, v in d.items() if not k.startswith('pryklady')} for s, d in rez['sudy'].items()}}
         json.dump(m, open(a.meta, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(f'викликів: {kl.vyklykiv}')
@@ -304,7 +308,8 @@ def main():
     p.add_argument('--perelik', default='robocha/perelik.jsonl.gz')
     p.add_argument('--vyhid', default='zvirka-eurlex.json')
     p.add_argument('--meta', help='meta.json, куди дописати підсумок звірки')
-    p.add_argument('--maks-vyklykiv', type=int, default=400)
+    p.add_argument('--z-roku', type=int, help='звіряти лише роки справ від цього (тижнева звірка — останні 3 роки)')
+    p.add_argument('--maks-vyklykiv', type=int, default=500)
     a = ap.parse_args()
     try:
         sys.exit({'test': cmd_test, 'poshuk': cmd_poshuk, 'zvirka': cmd_zvirka}[a.cmd](a))

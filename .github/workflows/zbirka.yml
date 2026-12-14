@@ -127,7 +127,9 @@ jobs:
           EURLEX_PAROL: ${{ secrets.EURLEX_PAROL }}
         run: |
           if [ -z "$EURLEX_KORYSTUVACH" ]; then echo "секретів EUR-Lex немає — звірку пропущено"; exit 0; fi
-          python3 -I cellar/eurlex.py zvirka --perelik robocha/perelik.jsonl.gz --vyhid vydannia/zvirka-eurlex.json --meta vydannia/meta.json
+          # повна звірка (≈400 викликів) — разом із повним переліком; щотижнева — останні 3 роки справ (≈60 викликів)
+          if [ "$REZHYM" = povnyi ]; then Z=""; else Z="--z-roku $(( $(date +%Y) - 3 ))"; fi
+          python3 -I cellar/eurlex.py zvirka --perelik robocha/perelik.jsonl.gz --vyhid vydannia/zvirka-eurlex.json --meta vydannia/meta.json $Z
       - name: Реліз shar-cellar
         run: |
           gh release view shar-cellar >/dev/null 2>&1 || gh release create shar-cellar --latest \
