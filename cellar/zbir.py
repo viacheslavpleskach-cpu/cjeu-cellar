@@ -44,6 +44,9 @@ DZHERELO = ('Бюро публікацій Європейського Союзу
             'тексти рішень — Суд Європейського Союзу')
 MAKS_POMYLOK_POSPIL = 25  # стільки документів поспіль з помилкою — сервер недоступний, ланку зупинити
 POVTORNO_DNIV = 30      # через скільки днів знову пробувати англійський текст, резюме чи відсутній текст
+PLAN_VERSIIA = 2        # версія плану запитів (plan): коли план доповнено новими варіантами, записи журналу
+                        # старішої версії без англійського тексту пробуються знову, не чекаючи POVTORNO_DNIV
+                        # (2 — запасний XHTML для документів fmx4 без xml, 15.12.2026)
 
 _ostannii = [0.0]
 
@@ -243,6 +246,8 @@ def potribno(z, zh):
     ye_eng = bool(z['formaty_en'])
     if j['stan'] == 'ok' and (j['mova'] == 'eng' or not ye_eng):
         return False
+    if j.get('plan', 1) < PLAN_VERSIIA:
+        return True  # план запитів доповнено після попередньої спроби
     return _dniv(j.get('sproba', '')) >= POVTORNO_DNIV
 
 
@@ -307,6 +312,7 @@ def _teksty_tsykl(a, cherha, zh, kinets, sohodni, zmineni_koshyky, zberehty):
                 kraschyi = (dani, mova, ext, r)  # лише резюме — запам'ятати як запасне
         zapys = dict(stare or {})
         zapys['sproba'] = sohodni
+        zapys['plan'] = PLAN_VERSIIA
         if kraschyi and (kraschyi[3]['punkty'] or not (stare and stare['stan'] == 'ok')):
             dani, mova, ext, r = kraschyi
             k = koshyk(c)
