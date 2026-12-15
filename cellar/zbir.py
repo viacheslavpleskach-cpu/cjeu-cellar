@@ -19,6 +19,7 @@ import io
 import json
 import multiprocessing
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -209,6 +210,13 @@ def koshyk(celex):
     return '2023-dali'
 
 
+def posylannia_300(tilo, maks=4):
+    """Посилання на файли зі сторінки HTTP 300 «Multiple-Choice Response» CELLAR (лише publications.europa.eu)."""
+    t = tilo.decode('utf-8', 'replace') if isinstance(tilo, bytes) else (tilo or '')
+    usi = re.findall(r'href="(https?://publications\.europa\.eu/resource/cellar/[^"]+)"', t)
+    return list(dict.fromkeys(usi))[:maks]
+
+
 def plan(z):
     """Які запити робити: (Accept, мова, розширення). XHTML через узгодження вмісту віддається для документів
     нового конвеєра (є маніфестація xml) — його першим; для решти першим HTML, а XHTML — запасним: старі документи
@@ -298,18 +306,34 @@ def _teksty_tsykl(a, cherha, zh, kinets, sohodni, zmineni_koshyky, zberehty):
             if stare and stare['stan'] == 'ok' and stare['mova'] == mova:
                 break  # далі в плані — те, що вже є
             try:
-                dani = zapyt(CELEX_URL + c, headers={'Accept': accept, 'Accept-Language': mova})
+                varianty = [zapyt(CELEX_URL + c, headers={'Accept': accept, 'Accept-Language': mova})]
+            except urllib.error.HTTPError as e:
+                if e.code != 300:
+                    pomylka = f'{type(e).__name__}: {str(e)[:80]}'
+                    continue
+                # «кілька варіантів»: маніфестація має кілька файлів (напр. ECR_… і 2014_texte_…) — брати їх напряму
+                try:
+                    varianty = [zapyt(u, headers={'Accept': accept}) for u in posylannia_300(e.read())]
+                except Exception as e2:
+                    pomylka = f'{type(e2).__name__}: {str(e2)[:80]}'
+                    continue
+                if not varianty:
+                    pomylka = 'HTTP 300 без посилань на файли'
+                    continue
             except Exception as e:  # 5xx після повторів, обрив з'єднання — пробувати наступний варіант
                 pomylka = f'{type(e).__name__}: {str(e)[:80]}'
                 continue
-            if not dani or len(dani) < 2000:
-                continue
-            r = rozbyty(dani)
-            if r['punkty']:
-                kraschyi = (dani, mova, ext, r)
+            for dani in varianty:
+                if not dani or len(dani) < 2000:
+                    continue
+                r = rozbyty(dani)
+                if r['punkty'] and not (kraschyi and kraschyi[3]['punkty']):
+                    kraschyi = (dani, mova, ext, r)
+                    break
+                if kraschyi is None:
+                    kraschyi = (dani, mova, ext, r)  # лише резюме — запам'ятати як запасне
+            if kraschyi and kraschyi[3]['punkty']:
                 break
-            if kraschyi is None:
-                kraschyi = (dani, mova, ext, r)  # лише резюме — запам'ятати як запасне
         zapys = dict(stare or {})
         zapys['sproba'] = sohodni
         zapys['plan'] = PLAN_VERSIIA
