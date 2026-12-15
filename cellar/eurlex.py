@@ -287,10 +287,29 @@ def cmd_zvirka(a):
         if ostannii < rik_z:
             continue
         cellar = {c for c in perelik if c[5:7] == sud and rik_z <= int(c[1:5]) <= ostannii}
+        # Видача EUR-Lex посторінково нестабільна: той самий документ трапляється на двох сторінках
+        # (povtoriv_u_vydachi), а інший натомість не трапляється жодного разу. Тому номери «лише в CELLAR»
+        # дошукуються прямим запитом (по 10 за виклик); номери із суфіксом «(01)» так не перевірити — дужки
+        # в запиті дають WS_QUERY_SYNTAX_ERROR.
+        dochytano = 0
+        if not obirvano:
+            bez_suf = [c for c in sorted(cellar - usi) if '(' not in c][:300]
+            for i in range(0, len(bez_suf), 10):
+                chastyna = bez_suf[i:i + 10]
+                try:
+                    u, _ = _usi_celex(kl, ' OR '.join(f'DN = {c}' for c in chastyna), rozmir=kl.maks_rozmir or 100)
+                except PomylkaEurlex as e:
+                    if 'межі викликів' not in str(e):
+                        raise
+                    obirvano = f'{sud}, дошукування: {e}'
+                    break
+                nove = u & set(chastyna)
+                usi |= nove
+                dochytano += len(nove)
         lyshe_e = sorted(usi - cellar)
         lyshe_c = sorted(cellar - usi)
         rez['sudy'][sud] = {'roky': [rik_z, ostannii], 'eurlex_totalhits': total, 'eurlex_unikalnykh': len(usi), 'cellar': len(cellar),
-                            'povtoriv_u_vydachi': dubli, 'lyshe_eurlex': len(lyshe_e), 'lyshe_cellar': len(lyshe_c),
+                            'povtoriv_u_vydachi': dubli, 'dochytano': dochytano, 'lyshe_eurlex': len(lyshe_e), 'lyshe_cellar': len(lyshe_c),
                             'pryklady_lyshe_eurlex': lyshe_e[:200], 'pryklady_lyshe_cellar': lyshe_c[:200]}
         print(f'{sud} ({rik_z}–{ostannii}): EUR-Lex {len(usi)} (totalhits {total}); CELLAR {len(cellar)}; '
               f'лише в EUR-Lex {len(lyshe_e)}, лише в CELLAR {len(lyshe_c)}', flush=True)
