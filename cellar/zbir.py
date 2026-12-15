@@ -408,7 +408,7 @@ def cmd_indeks(a):
             if i % 2000 == 0:
                 print(f'  розбито {i}/{len(zavdannia)}', flush=True)
     stat = {'rishen': 0, 'za_sudom': {}, 'tekst_stan': {}, 'tekst_mova': {}, 'tekst_format': {}, 'punktiv': 0,
-            'vytiahiv': 0, 'posylan': 0}
+            'vytiahiv': 0, 'posylan': 0, 'nema_z_variantom': 0}
 
     def dodaty(d, k):
         d[k] = d.get(k, 0) + 1
@@ -439,6 +439,8 @@ def cmd_indeks(a):
         stat['vytiahiv'] += int(r['vytiah'])
         dodaty(stat['za_sudom'], SUDY.get(sud, sud))
         dodaty(stat['tekst_stan'], stan)
+        if stan == 'nema' and plan(z):
+            stat['nema_z_variantom'] += 1  # англійська чи французька версія є в метаданих, а текст не отримано
         if j.get('mova'):
             dodaty(stat['tekst_mova'], j['mova'])
         if r['format']:
