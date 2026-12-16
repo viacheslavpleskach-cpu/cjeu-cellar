@@ -5,6 +5,8 @@
 
 Запуск (у процесі «Збірка шару CELLAR», після кроку «Індекс»):
   python3 -I tests/pryklady.py --teka vydannia [--robocha /tmp/pryklady]
+Повний індекс (процес «Збірка індексу Суду ЄС» приватного cjeu-indeks) — з --povnyi: файли cjeu-*.sqlite.gz,
+додаткові приклади I01–I04 і пороги даних IUROPA.
 Розпаковує cellar-*.sqlite.gz з теки --teka у робочу теку (за замовчуванням — тимчасова), запускає команди cjeu.py
 без мережі й порівнює вивід з очікуваним. Код 0 — усі приклади пройшли; 1 — є збій (реліз не публікується).
 Приклади — стабільні рішення, яких нова збірка не повинна «загубити»; поріг кількостей — з запасом.
@@ -28,7 +30,7 @@ import cjeu  # noqa: E402
 def a(**kw):
     baza = {"sud": None, "vid": None, "do": None, "sklad": None, "provadzhennia": None, "derzhava": None,
             "dopovidach": None, "gen_advokat": None, "rubryka": None, "storona": None, "vytiah": False, "tekst": None,
-            "slova": None, "sort": "vidpovidnist", "limit": 1000, "vyvid": None}
+            "slova": None, "sort": "vidpovidnist", "limit": 1000, "vyvid": None, "rezultat": None}
     return types.SimpleNamespace(**{**baza, **kw})
 
 
@@ -66,6 +68,35 @@ PRYKLADY = [
      ["C-28/62", "C-30/62"]),
 ]
 
+# Лише для повного індексу (CELLAR + IUROPA, приватний cjeu-indeks): --povnyi
+PRYKLADY_POVNYI = [
+    ("I01", "картка C-791/19: палата, суддя-доповідач і результат з IUROPA",
+     lambda: vyvid(cjeu.k_kartka, a(ident="C-791/19")),
+     ["IUROPA: палата — Grand Chamber", "Prechal", "Процедури й результати: action for failure to fulfill obligations"]),
+    ("I02", "картка C-585/18: національний суд запиту і тези IUROPA",
+     lambda: vyvid(cjeu.k_kartka, a(ident="C-585/18")),
+     ["Запит: ", "Тези IUROPA (headnotes, "]),
+    ("I03", "текст з IUROPA там, де в CELLAR його не було (C-134/15) і де був лише французький (C-937/19)",
+     lambda: vyvid(cjeu.k_kartka, a(ident="C-134/15")) + vyvid(cjeu.k_kartka, a(ident="C-937/19")),
+     ["пп., англійською; текст — IUROPA"]),
+    ("I04", "--slova шукає в тезах і ключових словах IUROPA, --rezultat",
+     lambda: vyvid(cjeu.k_poshuk, a(sud="C", slova='"independence of judges"', rezultat="successful")),
+     ["C-791/19"]),
+]
+
+
+def kilkosti_povnyi(m):
+    zbii = []
+    if m.get("zshyto", 0) < 24500:
+        zbii.append(f"зшито з IUROPA {m.get('zshyto')} < 24 500")
+    if m.get("tekst_stan", {}).get("ok", 0) < 24500:
+        zbii.append(f"текст за пунктами {m.get('tekst_stan', {}).get('ok')} < 24 500")
+    if m.get("tezy", 0) < 90000:
+        zbii.append(f"тез {m.get('tezy')} < 90 000")
+    if m.get("skhema", 0) < 3:
+        zbii.append(f"схема повного індексу {m.get('skhema')} < 3")
+    return zbii
+
 
 def kilkosti(m):
     """Кількості не мають просісти — інакше збірка, найімовірніше, щось загубила."""
@@ -83,7 +114,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--teka", required=True, help="тека з cellar-*.sqlite.gz і meta.json (вихід zbir.py indeks)")
     ap.add_argument("--robocha", help="куди розпакувати (за замовчуванням — тимчасова тека)")
+    ap.add_argument("--povnyi", action="store_true",
+                    help="повний індекс cjeu-*.sqlite.gz (приватний cjeu-indeks): ще приклади й пороги IUROPA")
     x = ap.parse_args()
+    if x.povnyi:
+        cjeu.FAILY = cjeu.FAILY_POVNYI
     rob = x.robocha or tempfile.mkdtemp(prefix="pryklady-")
     os.makedirs(rob, exist_ok=True)
     for k, n in cjeu.FAILY.items():
@@ -93,8 +128,10 @@ def main():
     cjeu.KESH = rob
     cjeu.onovyty = lambda *a_, **k_: cjeu.lok_meta()
     cjeu.potribni_punkty = lambda sudy: None
-    zbii = [f"K00 кількості: {z}" for z in kilkosti(json.load(open(os.path.join(rob, "meta.json"), encoding="utf-8")))]
-    for kod, opys, f, ochik in PRYKLADY:
+    mj = json.load(open(os.path.join(rob, "meta.json"), encoding="utf-8"))
+    zbii = [f"K00 кількості: {z}" for z in kilkosti(mj) + (kilkosti_povnyi(mj) if x.povnyi else [])]
+    nabir = PRYKLADY + (PRYKLADY_POVNYI if x.povnyi else [])
+    for kod, opys, f, ochik in nabir:
         try:
             v = f()
             brak = [o for o in ochik if o not in v]
@@ -112,7 +149,7 @@ def main():
         for z in zbii:
             print("  " + z, file=sys.stderr)
         sys.exit(1)
-    print(f"\nРегресійні приклади: {len(PRYKLADY)} з {len(PRYKLADY)} і кількості — гаразд.")
+    print(f"\nРегресійні приклади: {len(nabir)} з {len(nabir)} і кількості — гаразд.")
 
 
 if __name__ == "__main__":
