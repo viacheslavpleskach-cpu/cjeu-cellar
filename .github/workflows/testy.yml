@@ -1,0 +1,23 @@
+name: Тести cjeu-cellar
+
+# Офлайн-тести cjeu.py і розбору номерів справ (tests/test_cjeu.py) — без мережі, після push у код.
+
+on:
+  push:
+    paths: ['cjeu.py', 'cellar/**', 'tests/**', '.github/workflows/testy.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Тести
+        run: python3 -m unittest discover -s tests -v

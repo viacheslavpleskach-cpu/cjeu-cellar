@@ -1,0 +1,827 @@
+#!/usr/bin/env python3
+"""Пошук практики Суду ЄС і Загального суду в індексі шару CELLAR (скіл «praktyka-cjeu»).
+
+Автор: В'ячеслав Плескач
+Версія 1.0.0 (16.12.2026): перша версія — indeks, poshuk (метадані й текст пунктів), novi, kartka, tekst,
+posylannia, kody, zhyvo, eurlex; реєстр .xlsx / .tsv.
+
+Індекс (SQLite + FTS5) збирає публічний репозиторій viacheslavpleskach-cpu/cjeu-cellar (процес «Збірка шару
+CELLAR») і публікує в релізі «shar-cellar»; скрипт сам завантажує його в ~/.cache/cjeu (CJEU_CACHE) і далі працює
+локально. Метадані (≈80 МБ) — одразу; тексти пунктів (≈700 МБ на кожен суд) — при першій потребі, окремо для
+Суду (C) і Загального суду (T). Повний індекс з даними IUROPA (приватний cjeu-indeks) — пізніший етап.
+
+Джерело даних: Бюро публікацій Європейського Союзу (CELLAR, EUR-Lex), © Європейський Союз; тексти рішень —
+Суд Європейського Союзу. Неофіційна копія; тексти розбито на пункти, зміст не змінено; актуальні тексти —
+EUR-Lex (посилання в kartka).
+
+Команди:
+  indeks [--onovyty] [--punkty C,T]          стан індексу; завантажити або оновити (--punkty — і тексти пунктів)
+  poshuk [фільтри] [--vyvid r.xlsx|r.tsv]    вибірка рішень за метаданими (--slova) і текстом пунктів (--tekst)
+  novi --z РРРР-ММ-ДД [--do …] [фільтри]     рішення, ухвалені з дати (включно) до дати (не включно)
+  kartka <справа | ECLI | CELEX>             реквізити, склад, ключові слова, рубрики, резолютивна частина, посилання
+  tekst <справа> [--punkty 120-140,150] [--shukaty "фраза"] [--kontekst 1] [--rezoliutyvna] [--vyvid f.txt]
+                                             дослівні пункти з номерами
+  posylannia <справа> [--napriam vykhidni|vkhidni|obydva] [--hlybyna 1|2] [--limit 40]
+                                             на що посилається рішення і які рішення посилаються на нього
+  kody                                       коди складу суду й видів провадження з українськими назвами
+  zhyvo <справа | CELEX> [--mova eng|fra] [--shukaty "фраза"] [--vyvid f.txt]
+                                             рішення напряму з CELLAR (якого ще немає в індексі)
+  eurlex "<запит EUR-Lex>" [--storinok 1] [--rozmir 20] [--mova en]
+                                             пошук у вебсервісі EUR-Lex через процес «Пошук EUR-Lex» (потрібен gh
+                                             з доступом до репозиторію cjeu-cellar; ліміт — 1 000 викликів на добу)
+
+Фільтри poshuk/novi: --tekst (FTS5 у пунктах: "фраза", AND, OR, NOT, NEAR(a b, 10), префікс*), --slova (FTS5 у назві,
+сторонах, ключових словах і рубриках), --sud C|T, --vid/--do (дата рішення), --sklad (velyka, povnyi, rozshyrena,
+номер палати чи код), --provadzhennia (preiudytsiine, nevykonannia, skasuvannia, apeliatsiia, shkoda, sluzhba чи
+код), --derzhava POL,HUN, --dopovidach, --gen-advokat, --rubryka, --storona, --vytiah, --limit, --sort.
+"""
+import argparse
+import csv
+import datetime as dt
+import gzip
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import textwrap
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+VERSIIA = "1.0.0"
+REPO = "viacheslavpleskach-cpu/cjeu-cellar"
+RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
+UA = "SDI-cjeu/1.0"
+KESH = os.path.expanduser(os.environ.get("CJEU_CACHE", "~/.cache/cjeu"))
+SPARQL = "https://publications.europa.eu/webapi/rdf/sparql"
+CELEX_URL = "https://publications.europa.eu/resource/celex/"
+EURLEX = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:"
+FAILY = {"meta": "cellar-meta.sqlite", "C": "cellar-punkty-C.sqlite", "T": "cellar-punkty-T.sqlite"}
+
+PORIADKOVI = {1: "перша", 2: "друга", 3: "третя", 4: "четверта", 5: "п'ята", 6: "шоста", 7: "сьома", 8: "восьма",
+              9: "дев'ята", 10: "десята"}
+SKLAD_OKREMI = {
+    "CHAMB_GD_C": "Велика палата", "CHAMB_GD_T": "Велика палата", "FULL_COURT_C": "повний склад",
+    "FULL_COURT_T": "повний склад", "JUDGE_SINGL_T": "суддя одноособово", "JUDGE_SINGL": "суддя одноособово",
+    "CHAMB_APPEAL_T": "апеляційна палата", "CHAMB_INTERM_T": "проміжна палата",
+    "CHAMB_PREL_RUL_T": "палата з преюдиційних питань",
+}
+PROVADZHENNIA = {
+    "REFER_PREL": "преюдиційне звернення", "REFER_PREL_URG": "термінова преюдиційна процедура",
+    "ACTION_ANNU": "позов про скасування", "ACTION_FAIL_OBLIG": "позов про невиконання зобов'язань державою",
+    "ACTION_FAIL_ACT": "позов щодо бездіяльності", "ACTION_DAM": "позов про відшкодування шкоди",
+    "ACTION_STAFF": "спір публічної служби", "ACTION_SANC": "оскарження штрафних санкцій",
+    "APPEAL": "апеляція", "APPL_AID": "заява про правову допомогу", "APPL_COST": "заява щодо витрат",
+    "APPL_INTERP": "заява про тлумачення рішення", "APPL_INTV": "заява про вступ у справу",
+    "APPL_MEAS_INQ": "заява про заходи розслідування", "APPL_REV": "заява про перегляд рішення",
+    "APPL_SUSP_ADP": "заява про зупинення чи тимчасові заходи", "CLAUSE_ARB": "арбітражне застереження",
+    "JUDG_REF_BACK": "розгляд після повернення справи", "OPPO": "заперечення проти рішення",
+    "RESP_MEMB": "спір щодо членів інституцій", "REVIEW": "перегляд (review)",
+}
+ALIAS_PROV = [("preiud", "REFER_PREL"), ("преюд", "REFER_PREL"), ("nevykon", "ACTION_FAIL_OBLIG"),
+              ("невикон", "ACTION_FAIL_OBLIG"), ("skasuv", "ACTION_ANNU"), ("скасув", "ACTION_ANNU"),
+              ("apel", "APPEAL"), ("апел", "APPEAL"), ("shkod", "ACTION_DAM"), ("шкод", "ACTION_DAM"),
+              ("sluzhb", "ACTION_STAFF"), ("служб", "ACTION_STAFF"), ("bezdiial", "ACTION_FAIL_ACT"),
+              ("бездіял", "ACTION_FAIL_ACT")]
+ALIAS_SKLAD = [("velyk", "CHAMB_GD"), ("велик", "CHAMB_GD"), ("gd", "CHAMB_GD"), ("povn", "FULL_COURT"),
+               ("повн", "FULL_COURT"), ("rozshyr", "CHAMB_EXTD"), ("розшир", "CHAMB_EXTD"),
+               ("odnoos", "JUDGE_SINGL"), ("одноос", "JUDGE_SINGL"), ("apel", "CHAMB_APPEAL"), ("апел", "CHAMB_APPEAL")]
+VYD_CELEX = {"CJ": "рішення Суду", "TJ": "рішення Загального суду", "FJ": "рішення Трибуналу публічної служби",
+             "CO": "ухвала Суду", "TO": "ухвала Загального суду", "FO": "ухвала Трибуналу публічної служби",
+             "CC": "висновок генерального адвоката", "CV": "висновок Суду (opinion)", "CP": "позиція генерального адвоката",
+             "CS": "рішення про арешт майна", "CT": "третя особа (заперечення)", "CD": "рішення (decision)",
+             "CX": "ухвала (decision)", "TT": "рішення ЗС (третя особа)", "CA": "повідомлення (communication)",
+             "TA": "повідомлення ЗС (communication)", "CN": "повідомлення про нову справу", "TN": "повідомлення про нову справу (ЗС)"}
+DZHERELO = ("Джерело: Бюро публікацій Європейського Союзу (CELLAR, EUR-Lex), © Європейський Союз; тексти рішень — "
+            "Суд Європейського Союзу. Неофіційна копія (тексти розбито на пункти, зміст не змінено); "
+            "автентичні тексти — EUR-Lex.")
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+# ---------- індекс ----------
+def shliakh(k):
+    return os.path.join(KESH, FAILY[k])
+
+
+def lok_meta():
+    p = os.path.join(KESH, "meta.json")
+    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else None
+
+
+def zapyt_url(url, headers=None, timeout=120):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def zavantazhyty_gz(nazva, ochikuvanyi_sha, kintsevyi):
+    """Завантажує <nazva>.gz із релізу, перевіряє SHA-256 і розпаковує в kintsevyi."""
+    gz = kintsevyi + ".gz.tmp"
+    h = hashlib.sha256()
+    with zapyt_url(f"{RELIZ}/{nazva}.gz", timeout=1800) as r, open(gz, "wb") as f:
+        while True:
+            b = r.read(1 << 20)
+            if not b:
+                break
+            h.update(b)
+            f.write(b)
+    if ochikuvanyi_sha and h.hexdigest() != ochikuvanyi_sha:
+        os.remove(gz)
+        raise SystemExit(f"Файл {nazva}.gz пошкоджено під час завантаження (SHA-256 не збігається) — повторіть пізніше.")
+    with gzip.open(gz, "rb") as fi, open(kintsevyi + ".tmp", "wb") as fo:
+        shutil.copyfileobj(fi, fo, 1 << 20)
+    os.replace(kintsevyi + ".tmp", kintsevyi)
+    os.remove(gz)
+
+
+def lok_stan():
+    p = os.path.join(KESH, "lokalni.json")  # SHA-256 файлів, що справді лежать у кеші
+    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+
+
+def zapysaty_stan(st):
+    json.dump(st, open(os.path.join(KESH, "lokalni.json"), "w", encoding="utf-8"), indent=1)
+
+
+def onovyty(prymusovo=False, punkty=(), tykho=False):
+    """Метадані — завжди; тексти пунктів — лише для судів із punkty ('C', 'T'). Повертає meta.json релізу."""
+    os.makedirs(KESH, exist_ok=True)
+    perev = os.path.join(KESH, ".perevireno")
+    m = lok_meta()
+    svizhe = m and os.path.exists(perev) and time.time() - os.path.getmtime(perev) < 6 * 3600
+    if prymusovo or not svizhe or not os.path.exists(shliakh("meta")):
+        try:
+            with zapyt_url(f"{RELIZ}/meta.json", timeout=60) as r:
+                m = json.loads(r.read().decode("utf-8"))
+            json.dump(m, open(os.path.join(KESH, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            open(perev, "w").close()
+        except Exception as e:  # noqa: BLE001
+            if not os.path.exists(shliakh("meta")) or not m:
+                raise SystemExit(f"Реліз індексу недоступний ({e}), локального індексу немає. Назвіть користувачу "
+                                 "дію (завантаження релізу shar-cellar з github.com) і причину; обхідних шляхів не шукати.")
+            if not tykho:
+                log(f"Реліз індексу недоступний ({e}); працюю з локальним індексом.")
+    st = lok_stan()
+    for k in ["meta", *punkty]:
+        n = FAILY[k] + ".gz"
+        info = m.get("fajly", {}).get(n, {})
+        if os.path.exists(shliakh(k)) and st.get(n) == info.get("sha256") and not (prymusovo and k == "meta"):
+            continue
+        log(f"Завантажую {FAILY[k]} від {m.get('zibrano', '?')[:10]} ({info.get('bait', 0) / 1e6:.0f} МБ; одноразово)…")
+        zavantazhyty_gz(FAILY[k], info.get("sha256"), shliakh(k))
+        st[n] = info.get("sha256")
+        zapysaty_stan(st)
+    return m
+
+
+def potribni_punkty(sudy):
+    """Гарантує локальні тексти пунктів для судів sudy, актуальні щодо meta.json релізу."""
+    m, st = lok_meta() or {}, lok_stan()
+    zastari = [s for s in sudy if not os.path.exists(shliakh(s)) or
+               st.get(FAILY[s] + ".gz") != m.get("fajly", {}).get(FAILY[s] + ".gz", {}).get("sha256")]
+    if zastari:
+        onovyty(punkty=tuple(zastari))
+
+
+def vik(m):
+    try:
+        return (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(m["zibrano"].replace("Z", "+00:00"))).days
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def pidpys(m):
+    v = vik(m)
+    s = f"Індекс шару CELLAR від {m.get('zibrano', '?')[:10]} (останнє рішення — {data_ua(m.get('ostannia_data_rishennia', ''))})"
+    if v is not None and v > 10:
+        s += f"; УВАГА: індекс старший за 10 днів ({v} дн.) — найсвіжіших рішень може не бути (zhyvo)"
+    return s
+
+
+def zjednannia():
+    m = onovyty()
+    con = sqlite3.connect(shliakh("meta"))
+    con.row_factory = sqlite3.Row
+    return con, m
+
+
+def ye_kolonka(con, tablytsia, kolonka, schema="main"):
+    return any(r[1] == kolonka for r in con.execute(f"PRAGMA {schema}.table_info({tablytsia})"))
+
+
+# ---------- допоміжні ----------
+def data_ua(d):
+    try:
+        return dt.date.fromisoformat((d or "")[:10]).strftime("%d.%m.%Y")
+    except Exception:  # noqa: BLE001
+        return d or ""
+
+
+def sklad_ua(kody):
+    rez = []
+    for k in (kody or "").split("|"):
+        if not k:
+            continue
+        if k in SKLAD_OKREMI:
+            rez.append(SKLAD_OKREMI[k])
+            continue
+        m = re.match(r"CHAMB_(EXTD_)?(\d+)_[CT]$", k)
+        if m:
+            rez.append(f"{PORIADKOVI.get(int(m.group(2)), m.group(2))} {'розширена ' if m.group(1) else ''}палата")
+        else:
+            rez.append(k)
+    return ", ".join(rez)
+
+
+def prov_ua(kody):
+    return ", ".join(PROVADZHENNIA.get(k, k) for k in (kody or "").split("|") if k)
+
+
+def sprava_z_celex(c):
+    m = re.match(r"6(\d{4})([A-Z]{2})(\d{4})", c or "")
+    if not m:
+        return c
+    return f"{m.group(2)[0]}-{int(m.group(3))}/{m.group(1)[2:]}"
+
+
+def norm_sprava(s):
+    s = (s or "").strip().replace("‑", "-").replace("‐", "-").replace("–", "-").replace("‒", "-")
+    m = re.match(r"^(?:(?:case|справа)\s+)?([CTcтТСс])?\s*-?\s*(\d{1,4})\s*/\s*(\d{2})(?:\s*P)?$", s, re.I)
+    if not m:
+        return None
+    lit = (m.group(1) or "").upper().replace("С", "C").replace("Т", "T")
+    return [f"{l}-{int(m.group(2))}/{m.group(3)}" for l in ([lit] if lit else ["C", "T"])]
+
+
+def znaity(con, ident):
+    """Рядки rishennia за номером справи, ECLI чи CELEX (номер — і серед об'єднаних справ, якщо індекс їх має)."""
+    ident = (ident or "").strip()
+    if re.match(r"^6\d{4}[A-Z]{2}\d{4}", ident, re.I):
+        return con.execute("SELECT * FROM rishennia WHERE celex = ?", (ident.upper(),)).fetchall()
+    if ident.upper().startswith("ECLI:"):
+        return con.execute("SELECT * FROM rishennia WHERE ecli = ?", (ident.upper(),)).fetchall()
+    nomery = norm_sprava(ident)
+    if not nomery:
+        raise SystemExit(f"Не розпізнано номер справи, ECLI чи CELEX: {ident!r} (приклад: C-791/19, ECLI:EU:C:2021:596, 62019CJ0791)")
+    rez = []
+    for n in nomery:
+        rez += con.execute("SELECT * FROM rishennia WHERE sprava = ? ORDER BY celex", (n,)).fetchall()
+        if ye_kolonka(con, "rishennia", "spravy"):
+            rez += [r for r in con.execute("SELECT * FROM rishennia WHERE spravy LIKE ? ORDER BY celex", (f"%|{n}|%",))
+                    if r["celex"] not in {x["celex"] for x in rez}]
+    return rez
+
+
+def odne(con, ident):
+    rr = znaity(con, ident)
+    if not rr:
+        dod = "" if ye_kolonka(con, "rishennia", "spravy") else (
+            " (індекс ще без номерів об'єднаних справ: якщо це не основний номер, шукайте за основним або --storona)")
+        raise SystemExit(f"Рішення {ident} в індексі немає{dod}. Якщо воно свіже чи це ухвала або висновок генерального "
+                         f"адвоката (поза обсягом індексу) — zhyvo або EUR-Lex.")
+    if len(rr) > 1:
+        log(f"За {ident} — {len(rr)} рішень; показано перше. Решта: " +
+            "; ".join(f"{r['celex']} ({data_ua(r['data'])})" for r in rr[1:]))
+    return rr[0]
+
+
+def stan_tekstu(r):
+    s = {"ok": "текст за пунктами", "reziume": "лише резюме (повний текст — мовою провадження)",
+         "nema": "тексту англійською чи французькою немає", "pomylka": "текст тимчасово недоступний (помилка сервера)",
+         "ne_zavantazheno": "текст ще не завантажено"}.get(r["tekst_stan"], r["tekst_stan"])
+    if r["tekst_stan"] == "ok":
+        s += f" ({r['k_punktiv']} пп., {'англійською' if r['tekst_mova'] == 'eng' else 'французькою'})"
+    if r["vytiah"]:
+        s += "; опубліковано витягом — частину пунктів пропущено"
+    return s
+
+
+def umovy(a, al="r"):
+    u, p = [], []
+    if getattr(a, "sud", None):
+        s = a.sud.strip().upper()
+        sud = "Суд" if s in ("C", "CJ", "СУД", "COURT") else "Загальний суд" if s in ("T", "TJ", "GC", "ЗАГАЛЬНИЙ", "ЗАГАЛЬНИЙ СУД") else None
+        if not sud:
+            raise SystemExit("--sud: C (Суд) або T (Загальний суд)")
+        u.append(f"{al}.sud = ?"); p.append(sud)
+    if getattr(a, "vid", None):
+        u.append(f"{al}.data >= ?"); p.append(a.vid)
+    if getattr(a, "do", None):
+        u.append(f"{al}.data < ?"); p.append(a.do)
+    if getattr(a, "sklad", None):
+        v = a.sklad.strip()
+        if v.isdigit():
+            kod = f"CHAMB_{int(v):02d}_"
+        else:
+            kod = next((k for pref, k in ALIAS_SKLAD if v.lower().startswith(pref)), v.upper())
+        u.append(f"{al}.sklad LIKE ?"); p.append(f"%{kod}%")
+    if getattr(a, "provadzhennia", None):
+        v = a.provadzhennia.strip()
+        kod = next((k for pref, k in ALIAS_PROV if v.lower().startswith(pref)), v.upper())
+        u.append(f"('|' || {al}.provadzhennia || '|') LIKE ?"); p.append(f"%|{kod}|%" if kod in PROVADZHENNIA else f"%{kod}%")
+    if getattr(a, "derzhava", None):
+        d = [x.strip().upper() for x in a.derzhava.split(",") if x.strip()]
+        u.append("(" + " OR ".join(f"('|' || {al}.derzhava || '|') LIKE ?" for _ in d) + ")"); p += [f"%|{x}|%" for x in d]
+    for pole, kol in (("dopovidach", "dopovidach"), ("gen_advokat", "gen_advokat"), ("rubryka", "rubryky"),
+                      ("storona", "storony")):
+        v = getattr(a, pole, None)
+        if v:
+            u.append(f"{al}.{kol} LIKE ?"); p.append(f"%{v}%")
+    if getattr(a, "vytiah", False):
+        u.append(f"{al}.vytiah = 1")
+    return u, p
+
+
+def riadok(r, punkty=None, fragment=""):
+    return {"sprava": r["sprava"], "celex": r["celex"], "ecli": r["ecli"], "data": r["data"], "sud": r["sud"],
+            "sklad": sklad_ua(r["sklad"]), "provadzhennia": prov_ua(r["provadzhennia"]), "derzhava": r["derzhava"],
+            "dopovidach": r["dopovidach"], "gen_advokat": r["gen_advokat"], "storony": r["storony"],
+            "kliuchovi_slova": r["kliuchovi_slova"], "rubryky": r["rubryky"].replace("|", "; "),
+            "tekst": stan_tekstu(r), "punkty": ", ".join(str(n) for n in (punkty or [])), "fragment": fragment,
+            "url": EURLEX + r["celex"]}
+
+
+KOLONKY = ["sprava", "data", "sud", "sklad", "provadzhennia", "derzhava", "storony", "kliuchovi_slova", "rubryky",
+           "dopovidach", "gen_advokat", "punkty", "fragment", "tekst", "ecli", "celex", "url"]
+
+
+def vyvesty(riadky, shliakh_f, m):
+    if shliakh_f.endswith(".xlsx"):
+        try:
+            import openpyxl
+            from openpyxl.styles import Font
+        except ImportError:
+            raise SystemExit("Для .xlsx потрібен openpyxl: python3 -m pip install -q --break-system-packages openpyxl")
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Суд ЄС"
+        ws.append(KOLONKY)
+        for c in ws[1]:
+            c.font = Font(bold=True)
+        for r in riadky:
+            ws.append([r.get(k, "") for k in KOLONKY])
+        j = KOLONKY.index("url") + 1
+        for i in range(2, ws.max_row + 1):
+            c = ws.cell(i, j)
+            if c.value:
+                c.hyperlink = c.value
+        shyryny = {"sprava": 13, "data": 11, "sud": 13, "sklad": 20, "provadzhennia": 26, "derzhava": 9, "storony": 45,
+                   "kliuchovi_slova": 80, "rubryky": 40, "punkty": 16, "fragment": 70, "tekst": 30, "ecli": 22,
+                   "celex": 15, "url": 30}
+        for jj, k in enumerate(KOLONKY, 1):
+            ws.column_dimensions[openpyxl.utils.get_column_letter(jj)].width = shyryny.get(k, 16)
+        ws.freeze_panes = "A2"
+        dz = wb.create_sheet("Джерело")
+        dz.append([DZHERELO])
+        dz.append([pidpys(m)])
+        wb.save(shliakh_f)
+    else:
+        with open(shliakh_f, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=KOLONKY, delimiter="\t", extrasaction="ignore")
+            w.writeheader()
+            for r in riadky:
+                w.writerow({k: str(r.get(k, "")).replace("\n", " ").replace("\t", " ") for k in KOLONKY})
+    log(f"Записано: {shliakh_f} ({len(riadky)} рядків)")
+
+
+def druk_riadka(d):
+    st = d["storony"] if len(d["storony"]) <= 110 else d["storony"][:107] + "…"
+    print(f"{d['sprava']:<12} {data_ua(d['data'])}  {d['sud']}, {d['sklad'] or 'склад не зазначено'}; "
+          f"{d['provadzhennia'] or '—'}{'; ' + d['derzhava'] if d['derzhava'] else ''}")
+    print(f"             {st}")
+    if d["punkty"]:
+        print(f"             пп. {d['punkty']}")
+    if d["fragment"]:
+        print(textwrap.indent(textwrap.fill(d["fragment"], 110), "             "))
+
+
+# ---------- команди ----------
+def k_indeks(a):
+    sudy = [s.strip().upper() for s in (a.punkty or "").split(",") if s.strip()]
+    m = onovyty(prymusovo=a.onovyty, punkty=tuple(s for s in sudy if s in ("C", "T")))
+    print(pidpys(m))
+    print(f"Рішень: {m.get('rishen')} ({', '.join(f'{k} {v}' for k, v in m.get('za_sudom', {}).items())}); "
+          f"текст за пунктами — {m.get('tekst_stan', {}).get('ok', 0)}, лише резюме — {m.get('tekst_stan', {}).get('reziume', 0)}, "
+          f"без тексту — {m.get('tekst_stan', {}).get('nema', 0)}; пунктів — {m.get('punktiv')}; посилань — {m.get('posylan')}")
+    z = m.get("zvirka_eurlex") or {}
+    if z:
+        print(f"Звірка з EUR-Lex ({str(z.get('chas', ''))[:10]}, роки {z.get('roky')}): " + "; ".join(
+            f"{s}: лише в EUR-Lex {d.get('lyshe_eurlex')}, лише в CELLAR {d.get('lyshe_cellar')}"
+            for s, d in z.items() if isinstance(d, dict)) + (f"; ОБІРВАНО: {z['obirvano']}" if z.get("obirvano") else ""))
+    for s in ("C", "T"):
+        print(f"Тексти пунктів {'Суду' if s == 'C' else 'Загального суду'}: "
+              f"{'є локально' if os.path.exists(shliakh(s)) else 'не завантажено (indeks --punkty ' + s + ')'}")
+    print(f"Кеш: {KESH}")
+
+
+def poshuk(a, con, m):
+    u, p = umovy(a)
+    riadky = []
+    if a.tekst:
+        sudy = ["C", "T"]
+        if getattr(a, "sud", None):
+            sudy = ["C"] if a.sud.strip().upper() in ("C", "CJ", "СУД", "COURT") else ["T"]
+        potribni_punkty(sudy)
+        if a.slova:
+            u.append("r.celex IN (SELECT celex FROM rishennia_fts WHERE rishennia_fts MATCH ?)"); p.append(a.slova)
+        grupy = {}
+        for s in sudy:
+            con.execute(f"ATTACH DATABASE ? AS p{s}", (shliakh(s),))
+            sql = (f"SELECT r.*, pp.n AS pn, f.fr AS fr FROM (SELECT rowid AS rid, snippet(punkty_fts, 0, '«', '»', '…', 24) "
+                   f"AS fr FROM p{s}.punkty_fts WHERE punkty_fts MATCH ?) f JOIN p{s}.punkty pp ON pp.rowid = f.rid "
+                   f"JOIN rishennia r ON r.celex = pp.celex WHERE 1"
+                   + "".join(f" AND {x}" for x in u))
+            try:
+                for r in con.execute(sql, [a.tekst, *p]):
+                    g = grupy.setdefault(r["celex"], {"r": r, "n": [], "fr": r["fr"]})
+                    g["n"].append(r["pn"])
+            except sqlite3.OperationalError as e:
+                raise SystemExit(f"Помилка запиту FTS5 у тексті пунктів: {e}. Синтаксис: \"фраза\", AND, OR, NOT, "
+                                 "NEAR(слово1 слово2, 10), префікс*; дефіси й косі риски — у лапках.")
+        spysok = list(grupy.values())
+        if a.sort == "data":
+            spysok.sort(key=lambda g: g["r"]["data"], reverse=True)
+        else:
+            spysok.sort(key=lambda g: (len(g["n"]), g["r"]["data"]), reverse=True)
+        for g in spysok:
+            riadky.append(riadok(g["r"], sorted(g["n"]), g["fr"]))
+        poiasnennia = f"текст пунктів: {a.tekst}"
+    else:
+        if a.slova:
+            u.insert(0, "r.celex IN (SELECT celex FROM rishennia_fts WHERE rishennia_fts MATCH ?)"); p.insert(0, a.slova)
+        if not u:
+            raise SystemExit("Задайте хоча б один фільтр (--tekst, --slova, --sud, --vid, --sklad, --derzhava, …).")
+        try:
+            rr = con.execute("SELECT r.* FROM rishennia r WHERE " + " AND ".join(u) + " ORDER BY r.data DESC", p).fetchall()
+        except sqlite3.OperationalError as e:
+            raise SystemExit(f"Помилка запиту FTS5 (--slova): {e}")
+        riadky = [riadok(r) for r in rr]
+        poiasnennia = "метадані"
+    return riadky, poiasnennia
+
+
+def k_poshuk(a):
+    con, m = zjednannia()
+    riadky, poiasn = poshuk(a, con, m)
+    print(f"Знайдено рішень: {len(riadky)} ({poiasn}). {pidpys(m)}")
+    if a.vyvid:
+        vyvesty(riadky, a.vyvid, m)
+    for d in riadky[:a.limit]:
+        druk_riadka(d)
+    if len(riadky) > a.limit and not a.vyvid:
+        print(f"… ще {len(riadky) - a.limit}; усі — --vyvid r.xlsx або --limit")
+
+
+def k_novi(a):
+    a.vid = a.z
+    if not a.do:
+        a.do = "9999-12-31"
+    a.sort = "data"
+    k_poshuk(a)
+
+
+def k_kartka(a):
+    con, m = zjednannia()
+    r = odne(con, a.ident)
+    print(f"{r['sprava']} — {r['sud']}, {sklad_ua(r['sklad']) or 'склад не зазначено'}, рішення від {data_ua(r['data'])}")
+    if ye_kolonka(con, "rishennia", "spravy") and r["spravy"] and r["spravy"].count("|") > 2:
+        print(f"Об'єднані справи: {', '.join(x for x in r['spravy'].split('|') if x)}")
+    print(f"ECLI: {r['ecli']}   CELEX: {r['celex']}   вид документа: {r['vyd']}")
+    print(f"Назва: {r['nazva']}")
+    print(f"Сторони: {r['storony']}")
+    print(f"Провадження: {prov_ua(r['provadzhennia']) or '—'} ({r['provadzhennia'] or '—'})")
+    if r["derzhava"]:
+        print(f"Держава: {r['derzhava']}; мова провадження: {r['mova_provadzhennia']}")
+    print(f"Суддя-доповідач: {r['dopovidach'] or '—'}; генеральний адвокат: {r['gen_advokat'] or '—'}")
+    if r["kliuchovi_slova"]:
+        print("Ключові слова:\n" + textwrap.indent(textwrap.fill(r["kliuchovi_slova"], 110), "  "))
+    if r["rubryky"]:
+        print(f"Рубрики довідника практики: {r['rubryky'].replace('|', '; ')}")
+    print(f"Текст: {stan_tekstu(r)}")
+    if r["rezoliutyvna"]:
+        print("Резолютивна частина:\n" + textwrap.indent(textwrap.fill(r["rezoliutyvna"], 110), "  "))
+    vykh = con.execute("SELECT count(*) FROM posylannia WHERE z = ?", (r["celex"],)).fetchone()[0]
+    vkh = con.execute("SELECT count(*) FROM posylannia WHERE na = ?", (r["celex"],)).fetchone()[0]
+    print(f"Посилання: документів практики, на які посилається це рішення, — {vykh}; рішень, що посилаються на нього, — "
+          f"{vkh} (posylannia {r['sprava']})")
+    print(f"EUR-Lex: {EURLEX}{r['celex']}")
+    print(pidpys(m))
+
+
+def rozibraty_punkty(spec):
+    rez = set()
+    for ch in (spec or "").split(","):
+        ch = ch.strip()
+        if not ch:
+            continue
+        if "-" in ch:
+            x, y = ch.split("-", 1)
+            rez.update(range(int(x), int(y) + 1))
+        else:
+            rez.add(int(ch))
+    return rez
+
+
+def k_tekst(a):
+    con, m = zjednannia()
+    r = odne(con, a.ident)
+    s = "C" if r["sud"] == "Суд" else "T"
+    zagolovok = f"{r['sprava']} ({data_ua(r['data'])}), {stan_tekstu(r)}"
+    if r["tekst_stan"] != "ok":
+        print(zagolovok)
+        print(f"Пунктів в індексі немає. EUR-Lex: {EURLEX}{r['celex']}" + (
+            "; спробуйте zhyvo (можливо, текст уже з'явився)" if r["tekst_stan"] in ("nema", "pomylka", "ne_zavantazheno") else ""))
+        return
+    potribni_punkty([s])
+    db = sqlite3.connect(shliakh(s))
+    vsi = db.execute("SELECT n, rozdil, tekst FROM punkty WHERE celex = ? ORDER BY rowid", (r["celex"],)).fetchall()
+    vyvid = []
+    if a.rezoliutyvna:
+        vyvid.append(("резолютивна частина", r["rezoliutyvna"]))
+    elif a.shukaty:
+        f = a.shukaty.lower()
+        indeksy = [i for i, (_, _, t) in enumerate(vsi) if f in t.lower()]
+        vybrani = sorted({j for i in indeksy for j in range(max(0, i - a.kontekst), min(len(vsi), i + a.kontekst + 1))})
+        vyvid = [(f"п. {vsi[j][0]}" + (" ◄" if j in indeksy else ""), vsi[j][2]) for j in vybrani]
+        log(f"Фраза «{a.shukaty}» — у {len(indeksy)} пп.: {', '.join(str(vsi[i][0]) for i in indeksy) or 'немає'}")
+    elif a.punkty:
+        nn = rozibraty_punkty(a.punkty)
+        vyvid = [(f"п. {n}", t) for n, _, t in vsi if n in nn]
+        brak = sorted(nn - {n for n, _, _ in vsi})
+        if brak:
+            log(f"Пунктів {', '.join(map(str, brak))} у тексті немає" + (" (витяг)" if r["vytiah"] else ""))
+    else:
+        vyvid = [(f"п. {n}", t) for n, _, t in vsi]
+        if not a.vyvid and len(vyvid) > 40:
+            log(f"Усього {len(vyvid)} пп.; показано перші 40 — решта: --punkty або --vyvid файл.txt")
+            vyvid = vyvid[:40]
+    tekst = zagolovok + "\n" + EURLEX + r["celex"] + "\n\n" + "\n\n".join(f"{z}. {t}" if z.startswith("п.") else f"{z}: {t}"
+                                                                        for z, t in vyvid)
+    if a.vyvid:
+        open(a.vyvid, "w", encoding="utf-8").write(tekst + "\n\n" + DZHERELO + "\n")
+        log(f"Записано: {a.vyvid}")
+    else:
+        print(tekst)
+
+
+def opys_celex(con, c):
+    r = con.execute("SELECT sprava, data, storony FROM rishennia WHERE celex = ?", (c,)).fetchone()
+    if r:
+        return f"{r['sprava']:<12} {data_ua(r['data'])}  {r['storony'][:95]}"
+    vyd = VYD_CELEX.get(c[5:7], c[5:7])
+    return f"{sprava_z_celex(c):<12} {vyd} ({c}; поза індексом рішень)"
+
+
+def k_posylannia(a):
+    con, m = zjednannia()
+    r = odne(con, a.ident)
+    print(f"{r['sprava']} ({data_ua(r['data'])}) — {r['storony'][:100]}")
+    if a.napriam in ("vykhidni", "obydva"):
+        na = [x[0] for x in con.execute("SELECT na FROM posylannia WHERE z = ? ORDER BY na", (r["celex"],))]
+        print(f"\nПосилається на ({len(na)}):")
+        for c in na[:a.limit]:
+            print("  " + opys_celex(con, c))
+        if len(na) > a.limit:
+            print(f"  … ще {len(na) - a.limit} (--limit)")
+    if a.napriam in ("vkhidni", "obydva"):
+        vkh = con.execute("SELECT r.* FROM posylannia p JOIN rishennia r ON r.celex = p.z WHERE p.na = ? "
+                          "ORDER BY r.data DESC", (r["celex"],)).fetchall()
+        print(f"\nНа нього посилаються ({len(vkh)}, від новіших):")
+        for x in vkh[:a.limit]:
+            print(f"  {x['sprava']:<12} {data_ua(x['data'])}  {sklad_ua(x['sklad'])}; {x['storony'][:80]}")
+        if len(vkh) > a.limit:
+            print(f"  … ще {len(vkh) - a.limit} (--limit)")
+        if a.hlybyna >= 2 and vkh:
+            pershi = {x["celex"] for x in vkh}
+            rakhunok = {}
+            for x in pershi:
+                for (z,) in con.execute("SELECT z FROM posylannia WHERE na = ?", (x,)):
+                    if z not in pershi and z != r["celex"]:
+                        rakhunok[z] = rakhunok.get(z, 0) + 1
+            top = sorted(rakhunok.items(), key=lambda kv: (-kv[1], kv[0]))[:a.limit]
+            print(f"\nДругий рівень — рішення, що посилаються на рішення першого рівня, але не на це рішення "
+                  f"({len(rakhunok)}; за кількістю таких посилань):")
+            for c, k in top:
+                print(f"  {k:>3} × {opys_celex(con, c)}")
+    print("\n" + pidpys(m))
+
+
+def k_kody(a):
+    con, m = zjednannia()
+    print("Склад суду (--sklad: velyka, povnyi, rozshyrena, номер палати чи код):")
+    for k, n in con.execute("SELECT sklad, count(*) FROM rishennia GROUP BY sklad ORDER BY 2 DESC"):
+        print(f"  {k or '(не зазначено)':<28} {n:>6}  {sklad_ua(k)}")
+    print("\nВиди провадження (--provadzhennia: preiudytsiine, nevykonannia, skasuvannia, apeliatsiia, shkoda, sluzhba чи код):")
+    lich = {}
+    for (k,) in con.execute("SELECT provadzhennia FROM rishennia"):
+        for x in (k or "").split("|"):
+            if x:
+                lich[x] = lich.get(x, 0) + 1
+    for k, n in sorted(lich.items(), key=lambda kv: -kv[1]):
+        print(f"  {k:<20} {n:>6}  {PROVADZHENNIA.get(k, '')}")
+
+
+# ---------- напряму з CELLAR ----------
+def sparql(zapyt):
+    url = SPARQL + "?" + urllib.parse.urlencode({"query": zapyt, "format": "application/sparql-results+json"})
+    with zapyt_url(url, timeout=120) as r:
+        return json.loads(r.read().decode("utf-8"))["results"]["bindings"]
+
+
+def html_v_tekst(b):
+    t = b.decode("utf-8", "replace") if isinstance(b, bytes) else b
+    t = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", t)
+    t = re.sub(r"(?i)<br\s*/?>|</p>|</tr>|</h\d>|</div>", "\n", t)
+    t = re.sub(r"(?i)</td>", " ", t)
+    t = html.unescape(re.sub(r"<[^>]+>", "", t))
+    t = re.sub(r"[ \t ]+", " ", t)
+    return re.sub(r"\n\s*\n+", "\n\n", t).strip()
+
+
+def k_zhyvo(a):
+    ident = a.ident.strip()
+    if re.match(r"^6\d{4}[A-Z]{2}\d{4}", ident, re.I):
+        celex = ident.upper()
+    else:
+        nn = norm_sprava(ident)
+        if not nn:
+            raise SystemExit("Номер справи (C-791/19) або CELEX (62019CJ0791)")
+        n = nn[0]
+        lit, num, rik = n[0], int(n.split("-")[1].split("/")[0]), n.split("/")[1]
+        stolittia = "20" if int(rik) < 50 else "19"
+        celex = f"6{stolittia}{rik}{lit}J{num:04d}"
+    q = ('PREFIX cdm: <http://publications.europa.eu/ontology/cdm#> SELECT ?d ?e ?t WHERE { '
+         f'?w cdm:resource_legal_id_celex "{celex}"^^<http://www.w3.org/2001/XMLSchema#string> . '
+         'OPTIONAL { ?w cdm:work_date_document ?d } OPTIONAL { ?w cdm:case-law_ecli ?e } '
+         'OPTIONAL { ?x cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language '
+         '<http://publications.europa.eu/resource/authority/language/ENG> ; cdm:expression_title ?t } } LIMIT 5')
+    try:
+        b = sparql(q)
+    except Exception as e:  # noqa: BLE001
+        raise SystemExit(f"CELLAR (SPARQL) недоступний: {e}. Назвіть користувачу дію і причину; обхідних шляхів не шукати.")
+    if not b:
+        print(f"{celex}: у CELLAR такого документа немає (перевірте номер; для ухвал — CO, для висновків — CC).")
+        return
+    x = b[0]
+    print(f"{sprava_z_celex(celex)} ({celex}) — {data_ua(x.get('d', {}).get('value', ''))}, "
+          f"{x.get('e', {}).get('value', 'ECLI не зазначено')}")
+    if x.get("t"):
+        print("Назва: " + x["t"]["value"].replace("#", " | ")[:600])
+    movy = [a.mova] if a.mova else ["eng", "fra"]
+    tekst, dzh = "", ""
+    for mova in movy:
+        for accept in ("application/xhtml+xml", "text/html"):
+            try:
+                with zapyt_url(CELEX_URL + celex, {"Accept": accept, "Accept-Language": mova}, timeout=120) as r:
+                    dani = r.read()
+            except urllib.error.HTTPError as e:
+                if e.code == 300:
+                    posyl = re.findall(r'href="(https?://publications\.europa\.eu/resource/cellar/[^"]+)"',
+                                       e.read().decode("utf-8", "replace"))
+                    dani = b""
+                    for u in posyl[:3]:
+                        try:
+                            with zapyt_url(u, {"Accept": accept}, timeout=120) as r:
+                                dani = r.read()
+                            break
+                        except Exception:  # noqa: BLE001
+                            continue
+                else:
+                    continue
+            except Exception:  # noqa: BLE001
+                continue
+            if dani and len(dani) > 2000:
+                tekst, dzh = html_v_tekst(dani), f"{mova}, {accept}"
+                break
+            time.sleep(0.5)
+        if tekst:
+            break
+    if not tekst:
+        print(f"Тексту {'/'.join(movy)} у CELLAR немає (можливо, лише мовою провадження). EUR-Lex: {EURLEX}{celex}")
+        return
+    print(f"Текст: {dzh}; {len(tekst)} символів. EUR-Lex: {EURLEX}{celex}")
+    if a.vyvid:
+        open(a.vyvid, "w", encoding="utf-8").write(tekst + "\n\n" + DZHERELO + "\n")
+        log(f"Записано: {a.vyvid}")
+    elif a.shukaty:
+        f = a.shukaty.lower()
+        poz = [mm.start() for mm in re.finditer(re.escape(f), tekst.lower())]
+        print(f"Фраза «{a.shukaty}» — {len(poz)} разів")
+        for p in poz[:10]:
+            print("…" + tekst[max(0, p - 400):p + 400].replace("\n", " ") + "…\n")
+    else:
+        print(tekst[:3000] + ("…\n(повністю — --vyvid файл.txt)" if len(tekst) > 3000 else ""))
+    print("Документа немає в індексі; реквізити — з CELLAR, нумерація пунктів не розібрана.")
+
+
+# ---------- EUR-Lex ----------
+def gh(*arg, vkhid=None):
+    r = subprocess.run(["gh", *arg], capture_output=True, text=True, input=vkhid)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout).strip()[:500])
+    return r.stdout
+
+
+def k_eurlex(a):
+    if not shutil.which("gh"):
+        raise SystemExit("Для пошуку в EUR-Lex потрібен gh (GitHub CLI) з доступом до репозиторію cjeu-cellar. "
+                         "Назвіть користувачу дію і причину; обхідних шляхів не шукати.")
+    try:
+        pered = json.loads(gh("api", f"repos/{REPO}/actions/workflows/eurlex.yml/runs?per_page=1"))
+        ostannii_id = (pered.get("workflow_runs") or [{}])[0].get("id")
+        gh("workflow", "run", "eurlex.yml", "--repo", REPO, "--ref", "main", "-f", "rezhym=poshuk",
+           "-f", f"zapyt={a.zapyt}", "-f", f"storinok={a.storinok}", "-f", f"rozmir={a.rozmir}", "-f", f"mova={a.mova}",
+           "-f", f"maks_vyklykiv={max(5, a.storinok * 3)}")
+    except RuntimeError as e:
+        raise SystemExit(f"Запуск «Пошуку EUR-Lex» не вдався: {e}. Імовірно, репозиторій {REPO} не підключено до сесії "
+                         "з правом запису (add_repo, access push). Назвіть користувачу дію і причину.")
+    log("Запущено «Пошук EUR-Lex»; чекаю результату (≈40–90 с)…")
+    run_id, pochatok = None, time.time()
+    while time.time() - pochatok < 420:
+        time.sleep(10)
+        runs = json.loads(gh("api", f"repos/{REPO}/actions/workflows/eurlex.yml/runs?per_page=3")).get("workflow_runs", [])
+        novi = [r for r in runs if r["id"] != ostannii_id and (ostannii_id is None or r["id"] > ostannii_id)]
+        if novi:
+            run_id = novi[-1]["id"] if run_id is None else run_id
+            run = next((r for r in runs if r["id"] == run_id), None)
+            if run and run["status"] == "completed":
+                if run["conclusion"] != "success":
+                    raise SystemExit(f"«Пошук EUR-Lex» завершився з помилкою (запуск {run_id}): журнал — "
+                                     f"https://github.com/{REPO}/actions/runs/{run_id}")
+                break
+    else:
+        raise SystemExit("Не дочекався результату «Пошуку EUR-Lex» за 7 хв; перевірте пізніше (eurlex-poshuk/ostannii.json).")
+    aktyv = gh("api", f"repos/{REPO}/releases/tags/eurlex-poshuk", "--jq",
+               '.assets[] | select(.name=="ostannii.json") | .id').strip()
+    o = json.loads(gh("api", f"repos/{REPO}/releases/assets/{aktyv}", "-H", "Accept: application/octet-stream"))
+    if str(o.get("run_id")) != str(run_id):
+        raise SystemExit(f"ostannii.json належить іншому запуску ({o.get('run_id')} ≠ {run_id}) — повторіть пізніше.")
+    lok = sqlite3.connect(shliakh("meta")) if os.path.exists(shliakh("meta")) else None
+    print(f"EUR-Lex: «{o.get('zapyt')}» — усього {o.get('totalhits')}, отримано {o.get('otrymano')}; викликів {o.get('vyklykiv')} "
+          f"(ліміт — 1 000 на добу на всі запуски)")
+    for x in o.get("rezultaty", []):
+        c = x.get("celex", "")
+        v_indeksi = bool(lok and lok.execute("SELECT 1 FROM rishennia WHERE celex = ?", (c,)).fetchone())
+        nazva = (x.get("nazva") or "").split("#")
+        print(f"  {sprava_z_celex(c):<12} {c:<18} {VYD_CELEX.get(c[5:7], '') if c.startswith('6') else ''}"
+              f"{' [є в індексі]' if v_indeksi else ''}")
+        print(f"      {' | '.join(n.strip() for n in nazva[:2])[:180]}")
+    if a.vyvid:
+        json.dump(o, open(a.vyvid, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        log(f"Записано: {a.vyvid}")
+
+
+# ---------- main ----------
+def filtry(sp):
+    sp.add_argument("--tekst", help="FTS5 у тексті пунктів")
+    sp.add_argument("--slova", help="FTS5 у назві, сторонах, ключових словах і рубриках")
+    sp.add_argument("--sud")
+    sp.add_argument("--vid")
+    sp.add_argument("--do")
+    sp.add_argument("--sklad")
+    sp.add_argument("--provadzhennia")
+    sp.add_argument("--derzhava")
+    sp.add_argument("--dopovidach")
+    sp.add_argument("--gen-advokat", dest="gen_advokat")
+    sp.add_argument("--rubryka")
+    sp.add_argument("--storona")
+    sp.add_argument("--vytiah", action="store_true")
+    sp.add_argument("--sort", choices=["vidpovidnist", "data"], default="vidpovidnist")
+    sp.add_argument("--limit", type=int, default=30)
+    sp.add_argument("--vyvid")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--versiia", action="version", version=VERSIIA)
+    s = ap.add_subparsers(dest="cmd", required=True)
+    x = s.add_parser("indeks"); x.add_argument("--onovyty", action="store_true"); x.add_argument("--punkty")
+    x = s.add_parser("poshuk"); filtry(x)
+    x = s.add_parser("novi"); filtry(x); x.add_argument("--z", required=True)
+    x = s.add_parser("kartka"); x.add_argument("ident")
+    x = s.add_parser("tekst"); x.add_argument("ident"); x.add_argument("--punkty"); x.add_argument("--shukaty")
+    x.add_argument("--kontekst", type=int, default=0); x.add_argument("--rezoliutyvna", action="store_true")
+    x.add_argument("--vyvid")
+    x = s.add_parser("posylannia"); x.add_argument("ident")
+    x.add_argument("--napriam", choices=["vykhidni", "vkhidni", "obydva"], default="obydva")
+    x.add_argument("--hlybyna", type=int, default=1); x.add_argument("--limit", type=int, default=40)
+    s.add_parser("kody")
+    x = s.add_parser("zhyvo"); x.add_argument("ident"); x.add_argument("--mova", choices=["eng", "fra"])
+    x.add_argument("--shukaty"); x.add_argument("--vyvid")
+    x = s.add_parser("eurlex"); x.add_argument("zapyt"); x.add_argument("--storinok", type=int, default=1)
+    x.add_argument("--rozmir", type=int, default=20); x.add_argument("--mova", default="en"); x.add_argument("--vyvid")
+    a = ap.parse_args()
+    {"indeks": k_indeks, "poshuk": k_poshuk, "novi": k_novi, "kartka": k_kartka, "tekst": k_tekst,
+     "posylannia": k_posylannia, "kody": k_kody, "zhyvo": k_zhyvo, "eurlex": k_eurlex}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()

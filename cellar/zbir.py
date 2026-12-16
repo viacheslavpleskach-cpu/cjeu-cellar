@@ -35,7 +35,7 @@ SPARQL = 'https://publications.europa.eu/webapi/rdf/sparql'
 CELEX_URL = 'https://publications.europa.eu/resource/celex/'
 UA = 'SDI-cjeu/1.0'
 INTERVAL = 0.5          # с між початками запитів (≤ 2 запити на секунду)
-SKHEMA = 1
+SKHEMA = 2
 # Рішення: JUDG і JUDG_EXTRACT (рішення, опубліковані витягом; 196 рішень Загального суду станом на 14.12.2026)
 TYPY = ('<http://publications.europa.eu/resource/authority/resource-type/JUDG>',
         '<http://publications.europa.eu/resource/authority/resource-type/JUDG_EXTRACT>')
@@ -380,6 +380,26 @@ def sprava(celex):
         return celex
 
 
+_NOMER = re.compile(r'\b([CT])\s*[-\u2010\u2011\u2013]\s*(\d{1,4})\s*/\s*(\d{2})\b')
+
+
+def spravy_z_nazvy(t, celex):
+    """Усі номери справ з частини назви «Case …» / «Joined cases …» / «Affaire(s) …»: «|C-585/18|C-624/18|C-625/18|».
+    Старі номери без літери суду («Joined cases 28 to 30-62», «73 and 74-63») — як C-28/62 … C-30/62."""
+    usi = [sprava(celex)]
+    ch = [x.strip() for x in (t or '').split('#')]
+    chastyna = next((x for x in reversed(ch) if x.lower().startswith(('case', 'joined', 'affaire', 'jointes'))), '')
+    for sud, n, rik in _NOMER.findall(chastyna):
+        usi.append(f'{sud}-{int(n)}/{rik}')
+    rik = re.search(r'[-/](\d{2})\.?$', chastyna)
+    if len(usi) == 1 and rik:  # старий запис: «28 to 30-62», «73 and 74-63»
+        chysla = [int(x) for x in re.findall(r'\d{1,4}', chastyna[:rik.start()])]
+        if re.search(r'\b(to|à)\b', chastyna) and len(chysla) == 2 and 0 < chysla[1] - chysla[0] < 50:
+            chysla = list(range(chysla[0], chysla[1] + 1))
+        usi += [f'{celex[5] if celex[5] in "CT" else "C"}-{x}/{rik.group(1)}' for x in chysla]
+    return '|' + '|'.join(dict.fromkeys(usi)) + '|'
+
+
 def _nazva(z):
     t = z['nazva_en'] or z['nazva_fr']
     ch = [x.strip() for x in t.split('#')]
@@ -409,7 +429,7 @@ def cmd_indeks(a):
     CREATE TABLE rishennia(celex TEXT PRIMARY KEY, ecli TEXT, sprava TEXT, sud TEXT, data TEXT, sklad TEXT,
       provadzhennia TEXT, dopovidach TEXT, gen_advokat TEXT, derzhava TEXT, mova_provadzhennia TEXT, rubryky TEXT,
       nazva TEXT, storony TEXT, kliuchovi_slova TEXT, nazva_mova TEXT, tekst_mova TEXT, tekst_format TEXT,
-      tekst_stan TEXT, vytiah INTEGER, k_punktiv INTEGER, rezoliutyvna TEXT, zmineno TEXT, vyd TEXT);
+      tekst_stan TEXT, vytiah INTEGER, k_punktiv INTEGER, rezoliutyvna TEXT, zmineno TEXT, vyd TEXT, spravy TEXT);
     CREATE TABLE posylannia(z TEXT, na TEXT);
     CREATE VIRTUAL TABLE rishennia_fts USING fts5(celex UNINDEXED, nazva, storony, kliuchovi_slova, rubryky,
       tokenize='unicode61 remove_diacritics 2');
@@ -446,12 +466,12 @@ def cmd_indeks(a):
         if stan == 'ok' and not r['punkty']:
             stan = 'reziume'
         sud = c[5:7]
-        meta.execute('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
+        meta.execute('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
             c, z['ecli'], sprava(c), SUDY.get(sud, sud), z['data'], '|'.join(z['sklad']), '|'.join(z['provadzhennia']),
             '|'.join(z['dopovidach']), '|'.join(z['gen_advokat']), '|'.join(z['derzhava']),
             '|'.join(z['mova_provadzhennia']), '|'.join(z['rubryky']), nazva, storony, kl, nm, j.get('mova', ''),
             r['format'], stan, int(r['vytiah']), len(r['punkty']), r['rezoliutyvna'], z['zmineno'],
-            '|'.join(z.get('vyd') or ['JUDG'])))
+            '|'.join(z.get('vyd') or ['JUDG']), spravy_z_nazvy(z['nazva_en'] or z['nazva_fr'], c)))
         meta.execute('INSERT INTO rishennia_fts VALUES (?,?,?,?,?)', (c, nazva, storony, kl, ' | '.join(z['rubryky'])))
         for na in z['tsytuie']:
             meta.execute('INSERT INTO posylannia VALUES (?,?)', (c, na))

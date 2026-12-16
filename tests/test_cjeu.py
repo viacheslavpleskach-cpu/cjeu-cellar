@@ -1,0 +1,143 @@
+"""Офлайн-тести cjeu.py і розбору номерів справ у cellar/zbir.py (без мережі).
+
+Автор: В'ячеслав Плескач
+Запуск: python3 -m unittest discover -s tests -v
+"""
+import contextlib
+import io
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import types
+import unittest
+
+KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, KORIN)
+sys.path.insert(0, os.path.join(KORIN, "cellar"))
+import cjeu  # noqa: E402
+import zbir  # noqa: E402
+
+
+class Dopomizhni(unittest.TestCase):
+    def test_nomer_spravy(self):
+        self.assertEqual(cjeu.norm_sprava("C-791/19"), ["C-791/19"])
+        self.assertEqual(cjeu.norm_sprava("C‑791/19"), ["C-791/19"])
+        self.assertEqual(cjeu.norm_sprava("t 88/13 P"), ["T-88/13"])
+        self.assertEqual(cjeu.norm_sprava("791/19"), ["C-791/19", "T-791/19"])
+        self.assertIsNone(cjeu.norm_sprava("Poland"))
+
+    def test_sklad_i_provadzhennia(self):
+        self.assertEqual(cjeu.sklad_ua("CHAMB_GD_C"), "Велика палата")
+        self.assertEqual(cjeu.sklad_ua("CHAMB_EXTD_05_T"), "п'ята розширена палата")
+        self.assertEqual(cjeu.prov_ua("ACTION_ANNU|APPEAL"), "позов про скасування, апеляція")
+
+    def test_celex(self):
+        self.assertEqual(cjeu.sprava_z_celex("62019CJ0791"), "C-791/19")
+        self.assertEqual(cjeu.sprava_z_celex("62013TJ0088"), "T-88/13")
+
+    def test_punkty(self):
+        self.assertEqual(cjeu.rozibraty_punkty("3-5, 9"), {3, 4, 5, 9})
+
+    def test_obiednani_spravy(self):
+        self.assertEqual(zbir.spravy_z_nazvy("Judgment#A v B#Keywords#Joined Cases C-585/18, C-624/18 and C-625/18.",
+                                             "62018CJ0585"), "|C-585/18|C-624/18|C-625/18|")
+        self.assertEqual(zbir.spravy_z_nazvy("Judgment#X#Joined cases 28 to 30-62.", "61962CJ0028"),
+                         "|C-28/62|C-29/62|C-30/62|")
+        self.assertEqual(zbir.spravy_z_nazvy("Judgment#Z v Court#Appeal#Case T-88/13 P.", "62013TJ0088"), "|T-88/13|")
+
+
+class NaSyntetychnomuIndeksi(unittest.TestCase):
+    """Маленький індекс тієї самої схеми, що й у релізі shar-cellar; onovyty підмінено (без мережі)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cjeu.KESH = cls.tmp
+        meta = sqlite3.connect(os.path.join(cls.tmp, cjeu.FAILY["meta"]))
+        meta.executescript("""
+        CREATE TABLE rishennia(celex TEXT PRIMARY KEY, ecli TEXT, sprava TEXT, sud TEXT, data TEXT, sklad TEXT,
+          provadzhennia TEXT, dopovidach TEXT, gen_advokat TEXT, derzhava TEXT, mova_provadzhennia TEXT, rubryky TEXT,
+          nazva TEXT, storony TEXT, kliuchovi_slova TEXT, nazva_mova TEXT, tekst_mova TEXT, tekst_format TEXT,
+          tekst_stan TEXT, vytiah INTEGER, k_punktiv INTEGER, rezoliutyvna TEXT, zmineno TEXT, vyd TEXT, spravy TEXT);
+        CREATE TABLE posylannia(z TEXT, na TEXT);
+        CREATE VIRTUAL TABLE rishennia_fts USING fts5(celex UNINDEXED, nazva, storony, kliuchovi_slova, rubryky,
+          tokenize='unicode61 remove_diacritics 2');
+        """)
+        riadky = [
+            ("62019CJ0791", "ECLI:EU:C:2021:596", "C-791/19", "Суд", "2021-07-15", "CHAMB_GD_C", "ACTION_FAIL_OBLIG",
+             "Prechal", "Tanchev", "POL", "POL", "General", "Judgment of the Court (Grand Chamber)",
+             "European Commission v Republic of Poland.", "Disciplinary regime applicable to judges – Independence of judges",
+             "eng", "eng", "xhtml", "ok", 0, 2, "On those grounds, the Court hereby: 1. Declares …", "", "JUDG", "|C-791/19|"),
+            ("62018CJ0585", "ECLI:EU:C:2019:982", "C-585/18", "Суд", "2019-11-19", "CHAMB_GD_C", "REFER_PREL",
+             "Rodin", "Tanchev", "POL", "POL", "", "Judgment of the Court (Grand Chamber)",
+             "A. K. and Others v Sąd Najwyższy.", "", "eng", "eng", "xhtml", "ok", 0, 1, "", "", "JUDG",
+             "|C-585/18|C-624/18|C-625/18|"),
+        ]
+        meta.executemany("INSERT INTO rishennia VALUES (" + ",".join("?" * 25) + ")", riadky)
+        for r in riadky:
+            meta.execute("INSERT INTO rishennia_fts VALUES (?,?,?,?,?)", (r[0], r[12], r[13], r[14], r[11]))
+        meta.execute("INSERT INTO posylannia VALUES ('62019CJ0791', '62018CJ0585')")
+        meta.execute("INSERT INTO posylannia VALUES ('62019CJ0791', '62019CC0791')")
+        meta.commit()
+        db = sqlite3.connect(os.path.join(cls.tmp, cjeu.FAILY["C"]))
+        db.executescript("""
+        CREATE TABLE punkty(celex TEXT, n INTEGER, rozdil TEXT, tekst TEXT);
+        CREATE VIRTUAL TABLE punkty_fts USING fts5(tekst, content='punkty', content_rowid='rowid',
+          tokenize='unicode61 remove_diacritics 2');
+        """)
+        for c, n, t in [("62019CJ0791", 1, "By its application, the Commission claims …"),
+                        ("62019CJ0791", 134, "a system of political control of the content of judicial decisions, "
+                                             "that such a disciplinary regime include rules"),
+                        ("62018CJ0585", 120, "independence of the disciplinary chamber")]:
+            cur = db.execute("INSERT INTO punkty VALUES (?,?,?,?)", (c, n, "", t))
+            db.execute("INSERT INTO punkty_fts(rowid, tekst) VALUES (?, ?)", (cur.lastrowid, t))
+        db.commit()
+        with open(os.path.join(cls.tmp, "meta.json"), "w") as f:
+            json.dump({"zibrano": "2026-12-16T00:00:00Z", "ostannia_data_rishennia": "2026-12-15", "fajly": {}}, f)
+        cls.stare = (cjeu.onovyty, cjeu.potribni_punkty)
+        cjeu.onovyty = lambda *a, **k: cjeu.lok_meta()
+        cjeu.potribni_punkty = lambda sudy: None
+
+    @classmethod
+    def tearDownClass(cls):
+        cjeu.onovyty, cjeu.potribni_punkty = cls.stare
+
+    def vykonaty(self, f, **kw):
+        a = types.SimpleNamespace(**{"sud": None, "vid": None, "do": None, "sklad": None, "provadzhennia": None,
+                                     "derzhava": None, "dopovidach": None, "gen_advokat": None, "rubryka": None,
+                                     "storona": None, "vytiah": False, "tekst": None, "slova": None,
+                                     "sort": "vidpovidnist", "limit": 30, "vyvid": None, **kw})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            f(a)
+        return out.getvalue()
+
+    def test_kartka_za_obiednanoiu_spravoiu(self):
+        v = self.vykonaty(cjeu.k_kartka, ident="C-624/18")
+        self.assertIn("C-585/18", v)
+        self.assertIn("Об'єднані справи: C-585/18, C-624/18, C-625/18", v)
+
+    def test_poshuk_tekst_near(self):
+        v = self.vykonaty(cjeu.k_poshuk, sud="C", tekst='NEAR("content of judicial decisions" disciplinary, 10)')
+        self.assertIn("Знайдено рішень: 1", v)
+        self.assertIn("пп. 134", v)
+
+    def test_poshuk_metadani(self):
+        v = self.vykonaty(cjeu.k_poshuk, sklad="velyka", provadzhennia="preiudytsiine")
+        self.assertIn("C-585/18", v)
+        self.assertNotIn("C-791/19", v)
+
+    def test_tekst_punkty(self):
+        v = self.vykonaty(cjeu.k_tekst, ident="C-791/19", punkty="134", shukaty=None, kontekst=0, rezoliutyvna=False)
+        self.assertIn("п. 134. a system of political control", v)
+
+    def test_posylannia(self):
+        v = self.vykonaty(cjeu.k_posylannia, ident="62019CJ0791", napriam="obydva", hlybyna=1, limit=10)
+        self.assertIn("C-585/18", v)
+        self.assertIn("висновок генерального адвоката", v)
+
+
+if __name__ == "__main__":
+    unittest.main()

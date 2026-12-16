@@ -15,7 +15,7 @@
 
 | Файл | Зміст |
 |---|---|
-| `cellar-meta.sqlite.gz` | таблиці `rishennia` (реквізити, склад, суддя-доповідач, генеральний адвокат, вид провадження, держава, мова провадження, рубрики довідника практики, назва, сторони, ланцюжок ключових слів, мова і стан тексту, резолютивна частина), `posylannia` (які рішення цитує), `rishennia_fts` (пошук за назвою, сторонами, ключовими словами, рубриками) |
+| `cellar-meta.sqlite.gz` | таблиці `rishennia` (реквізити, склад, суддя-доповідач, генеральний адвокат, вид провадження, держава, мова провадження, рубрики довідника практики, назва, сторони, ланцюжок ключових слів, мова і стан тексту, резолютивна частина, вид документа `vyd`, усі номери об'єднаних справ `spravy` у вигляді `|C-585/18|C-624/18|C-625/18|` — зі схеми 2), `posylannia` (які рішення цитує), `rishennia_fts` (пошук за назвою, сторонами, ключовими словами, рубриками) |
 | `cellar-punkty-C.sqlite.gz` | тексти рішень Суду за пунктами: `punkty` (celex, n, rozdil, tekst) і `punkty_fts` |
 | `cellar-punkty-T.sqlite.gz` | те саме для Загального суду |
 | `perelik.jsonl.gz` | перелік рішень із метаданими (рядок JSON на рішення) |
@@ -24,6 +24,25 @@
 **Мова текстів:** англійська; французька — коли англійської немає. Стан тексту (`tekst_stan`): `ok` — є текст за пунктами; `reziume` — цими мовами опубліковано лише резюме; `nema` — тексту англійською чи французькою немає (лише мовою провадження); `pomylka` — сервер відповів помилкою (наступний запуск спробує знову); `ne_zavantazheno` — ще не завантажено. У `meta.json` поле `nema_z_variantom` — скільки рішень мають стан `nema`, хоча англійська чи французька версія в метаданих є (сервер не віддав текст жодним запитом); зростання цього числа — ознака прогалини в плані запитів. `vytiah = 1` — опубліковано витяг (частину пунктів пропущено).
 
 Реліз `kesh-tekstiv` — службовий: сирі тексти (gzip) за групами років справ, щоб збирати індекс без повторного завантаження.
+
+## Пошук: `cjeu.py` (скіл «praktyka-cjeu»)
+
+`cjeu.py` у корені репозиторію (копія — у плагіні sdi-tools, скіл «praktyka-cjeu», через `skil/onovyty-kopii.sh`) сам завантажує реліз `shar-cellar` у `~/.cache/cjeu` (змінна `CJEU_CACHE`): метадані (≈80 МБ) — одразу, тексти пунктів (≈700 МБ на суд) — при першому пошуку в тексті чи `tekst`; SHA-256 перевіряється. Далі працює локально. Лише стандартна бібліотека Python (для `.xlsx` — `openpyxl`).
+
+```bash
+python3 -I cjeu.py indeks [--onovyty] [--punkty C,T]
+python3 -I cjeu.py poshuk --sud C --tekst 'NEAR("content of judicial decisions" disciplinary, 15)' --vyvid r.xlsx
+python3 -I cjeu.py poshuk --sklad velyka --provadzhennia preiudytsiine --derzhava POL,HUN --vid 2018-01-01
+python3 -I cjeu.py novi --z 2026-12-01 --sud C
+python3 -I cjeu.py kartka C-791/19            # або ECLI:EU:C:2021:596, 62019CJ0791, номер об'єднаної справи
+python3 -I cjeu.py tekst C-791/19 --punkty 134-139 | --shukaty "content of judicial decisions" --kontekst 1 | --rezoliutyvna
+python3 -I cjeu.py posylannia C-585/18 --napriam vkhidni --hlybyna 2
+python3 -I cjeu.py kody                       # коди складу суду й видів провадження з українськими назвами
+python3 -I cjeu.py zhyvo C-123/26             # напряму з CELLAR — рішення, якого ще немає в індексі
+python3 -I cjeu.py eurlex 'DN = 62023CJ???? AND Text ~ "independence of judges"'   # через процес «Пошук EUR-Lex» (gh)
+```
+
+Офлайн-тести — `tests/test_cjeu.py` (процес «Тести cjeu-cellar» після push у код).
 
 ## Як збирається
 
