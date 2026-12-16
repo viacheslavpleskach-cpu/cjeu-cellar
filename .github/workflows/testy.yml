@@ -19,5 +19,6 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - run: pip install lxml   # cellar/punkty.py (через zbir.py); cjeu.py — лише стандартна бібліотека
       - name: Тести
         run: python3 -m unittest discover -s tests -v
