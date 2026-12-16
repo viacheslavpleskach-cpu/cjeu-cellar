@@ -130,6 +130,9 @@ jobs:
           # повна звірка (≈400 викликів) — разом із повним переліком; щотижнева — останні 3 роки справ (≈60 викликів)
           if [ "$REZHYM" = povnyi ]; then Z=""; else Z="--z-roku $(( $(date +%Y) - 3 ))"; fi
           python3 -I cellar/eurlex.py zvirka --perelik robocha/perelik.jsonl.gz --vyhid vydannia/zvirka-eurlex.json --meta vydannia/meta.json $Z
+      - name: Регресійні приклади (перед публікацією)
+        # cjeu.py на щойно зібраному індексі: 8 стабільних прикладів і кількості; за збою реліз не оновлюється
+        run: python3 -I tests/pryklady.py --teka vydannia --robocha "$RUNNER_TEMP/pryklady"
       - name: Реліз shar-cellar
         run: |
           gh release view shar-cellar >/dev/null 2>&1 || gh release create shar-cellar --latest \

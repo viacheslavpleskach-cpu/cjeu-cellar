@@ -42,7 +42,7 @@ python3 -I cjeu.py zhyvo C-123/26             # напряму з CELLAR — р�
 python3 -I cjeu.py eurlex 'DN = 62023CJ???? AND Text ~ "independence of judges"'   # через процес «Пошук EUR-Lex» (gh)
 ```
 
-Офлайн-тести — `tests/test_cjeu.py` (процес «Тести cjeu-cellar» після push у код).
+Офлайн-тести — `tests/test_cjeu.py` (процес «Тести cjeu-cellar» після push у код). Регресійні приклади — `tests/pryklady.py` (8 стабільних запитів `cjeu.py` і пороги кількостей): у «Збірці шару CELLAR» вони перевіряють щойно зібраний індекс перед публікацією; за збою реліз `shar-cellar` не оновлюється (лишається попередній).
 
 ## Як збирається
 
