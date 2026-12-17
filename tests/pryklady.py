@@ -6,7 +6,7 @@
 Запуск (у процесі «Збірка шару CELLAR», після кроку «Індекс»):
   python3 -I tests/pryklady.py --teka vydannia [--robocha /tmp/pryklady]
 Повний індекс (процес «Збірка індексу Суду ЄС» приватного cjeu-indeks) — з --povnyi: файли cjeu-*.sqlite.gz,
-додаткові приклади I01–I04 і пороги даних IUROPA.
+додаткові приклади I01–I06 і пороги даних IUROPA.
 Розпаковує cellar-*.sqlite.gz з теки --teka у робочу теку (за замовчуванням — тимчасова), запускає команди cjeu.py
 без мережі й порівнює вивід з очікуваним. Код 0 — усі приклади пройшли; 1 — є збій (реліз не публікується).
 Приклади — стабільні рішення, яких нова збірка не повинна «загубити»; поріг кількостей — з запасом.
@@ -82,6 +82,13 @@ PRYKLADY_POVNYI = [
     ("I04", "--slova шукає в тезах і ключових словах IUROPA, --rezultat",
      lambda: vyvid(cjeu.k_poshuk, a(sud="C", slova='"independence of judges"', rezultat="successful")),
      ["C-791/19"]),
+    ("I05", "лінія практики від C-64/16: задоволені позови про невиконання зобов'язань, пункти зі згадкою",
+     lambda: vyvid(cjeu.k_liniia, a(ident="C-64/16", hlybyna=1, bez_punktiv=False, provadzhennia="nevykonannia",
+                                    rezultat="successful")),
+     ["C-619/18", "C-192/18", "згадує C-64/16 у пп."]),
+    ("I06", "рішення лише з IUROPA (у CELLAR і EUR-Lex немає): C-42/03",
+     lambda: vyvid(cjeu.k_kartka, a(ident="C-42/03")),
+     ["Запис лише з IUROPA", "curia.europa.eu"]),
 ]
 
 
@@ -93,6 +100,8 @@ def kilkosti_povnyi(m):
         zbii.append(f"текст за пунктами {m.get('tekst_stan', {}).get('ok')} < 24 500")
     if m.get("tezy", 0) < 90000:
         zbii.append(f"тез {m.get('tezy')} < 90 000")
+    if m.get("zapys", {}).get("iuropa", 0) < 200:
+        zbii.append(f"рішень лише з IUROPA {m.get('zapys', {}).get('iuropa')} < 200")
     if m.get("skhema", 0) < 3:
         zbii.append(f"схема повного індексу {m.get('skhema')} < 3")
     return zbii

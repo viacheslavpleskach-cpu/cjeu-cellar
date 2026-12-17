@@ -8,6 +8,9 @@ posylannia, kody, zhyvo, eurlex; реєстр .xlsx / .tsv.
 палата й склад суду, процедури й результати, тези, ключові слова IUROPA, національний суд запиту, посилання IUROPA,
 тексти IUROPA там, де в CELLAR лише резюме чи французька; --rezultat; без доступу — шар CELLAR, як раніше.
 Версія 1.1.1 (17.12.2026): процедура без результату (преюдиційні запити) — без «: None».
+Версія 1.2.0 (17.12.2026): liniia — лінія практики від ключового рішення (хто посилається, хронологічно, з результатом,
+складом і пунктами, де згадано ключову справу; другий рівень; фільтри; реєстр); poshuk --sort posylannia; рішення лише
+з IUROPA (zapys = 'iuropa') — посилання на InfoCuria; позначка розбіжності судді-доповідача CELLAR / IUROPA.
 
 Індекс (SQLite + FTS5) збирає публічний репозиторій viacheslavpleskach-cpu/cjeu-cellar (процес «Збірка шару
 CELLAR») і публікує в релізі «shar-cellar»; скрипт сам завантажує його в ~/.cache/cjeu (CJEU_CACHE) і далі працює
@@ -61,7 +64,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSIIA = "1.1.1"
+VERSIIA = "1.2.0"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -69,6 +72,14 @@ KESH = os.path.expanduser(os.environ.get("CJEU_CACHE", "~/.cache/cjeu"))
 SPARQL = "https://publications.europa.eu/webapi/rdf/sparql"
 CELEX_URL = "https://publications.europa.eu/resource/celex/"
 EURLEX = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:"
+CURIA = "https://curia.europa.eu/juris/liste.jsf?num="
+
+
+def url_rishennia(r):
+    """EUR-Lex за CELEX; для рішень лише з IUROPA (у CELLAR і EUR-Lex їх немає) — InfoCuria за номером справи."""
+    if "zapys" in r.keys() and r["zapys"] == "iuropa":
+        return CURIA + r["sprava"]
+    return EURLEX + r["celex"]
 FAILY = {"meta": "cellar-meta.sqlite", "C": "cellar-punkty-C.sqlite", "T": "cellar-punkty-T.sqlite"}
 FAILY_CELLAR = FAILY
 FAILY_POVNYI = {"meta": "cjeu-meta.sqlite", "C": "cjeu-punkty-C.sqlite", "T": "cjeu-punkty-T.sqlite"}
@@ -439,11 +450,11 @@ def riadok(r, punkty=None, fragment=""):
             "dopovidach": r["dopovidach"], "gen_advokat": r["gen_advokat"], "storony": r["storony"],
             "kliuchovi_slova": r["kliuchovi_slova"], "rubryky": r["rubryky"].replace("|", "; "),
             "tekst": stan_tekstu(r), "punkty": ", ".join(str(n) for n in (punkty or [])), "fragment": fragment,
-            "url": EURLEX + r["celex"]}
+            "url": url_rishennia(r)}
 
 
 KOLONKY = ["sprava", "data", "sud", "sklad", "provadzhennia", "rezultat", "derzhava", "storony", "kliuchovi_slova",
-           "rubryky", "dopovidach", "gen_advokat", "punkty", "fragment", "tekst", "ecli", "celex", "url"]
+           "rubryky", "dopovidach", "gen_advokat", "punkty", "fragment", "tekst", "tsytuiut", "ecli", "celex", "url"]
 
 
 def vyvesty(riadky, shliakh_f, m):
@@ -492,6 +503,8 @@ def druk_riadka(d):
     print(f"             {st}")
     if d.get("rezultat"):
         print(f"             результат: {d['rezultat']}")
+    if "tsytuiut" in d:
+        print(f"             посилаються рішень: {d['tsytuiut']}")
     if d["punkty"]:
         print(f"             пп. {d['punkty']}")
     if d["fragment"]:
@@ -577,6 +590,10 @@ def poshuk(a, con, m):
     if iu:
         for d in riadky:
             d["rezultat"] = rezultat_ua(con, d["celex"])
+    if getattr(a, "sort", None) == "posylannia":
+        for d in riadky:
+            d["tsytuiut"] = con.execute("SELECT count(*) FROM posylannia WHERE na = ?", (d["celex"],)).fetchone()[0]
+        riadky.sort(key=lambda d: (d["tsytuiut"], d["data"]), reverse=True)
     return riadky, poiasnennia
 
 
@@ -622,6 +639,8 @@ def k_kartka(a):
         if i:
             print(f"IUROPA: палата — {i['palata'] or '—'}; суддів — {i['k_suddiv'] or '—'}; суддя-доповідач — "
                   f"{i['dopovidach'] or '—'}; генеральний адвокат — {i['gen_advokat'] or '—'}")
+            if "dopovidach_rozbizhnist" in i.keys() and i["dopovidach_rozbizhnist"]:
+                print("  Увага: суддя-доповідач у CELLAR і IUROPA різний — перевірити за текстом рішення перед цитуванням.")
             if i["suddi"]:
                 print(f"  Склад: {i['suddi']}")
             rz = rezultat_ua(con, r["celex"])
@@ -644,7 +663,10 @@ def k_kartka(a):
     vkh = con.execute("SELECT count(*) FROM posylannia WHERE na = ?", (r["celex"],)).fetchone()[0]
     print(f"Посилання: документів практики, на які посилається це рішення, — {vykh}; рішень, що посилаються на нього, — "
           f"{vkh} (posylannia {r['sprava']})")
-    print(f"EUR-Lex: {EURLEX}{r['celex']}")
+    if "zapys" in r.keys() and r["zapys"] == "iuropa":
+        print("Запис лише з IUROPA: у CELLAR і EUR-Lex цього рішення немає (переважно рішення палат 2004–2005 рр. у справах "
+              "про невиконання зобов'язань); CELEX умовний — за номером справи.")
+    print(f"Джерело тексту: {url_rishennia(r)}")
     print(pidpys(m))
 
 
@@ -744,6 +766,110 @@ def k_posylannia(a):
             for c, k in top:
                 print(f"  {k:>3} × {opys_celex(con, c)}")
     print("\n" + pidpys(m))
+
+
+def nomery_dlia_tekstu(r):
+    """Регулярний вираз на згадку справи в тексті: «C‑585/18», «C-585/18», «Case 26/62» (номер — з усіх об'єднаних справ)."""
+    nomery = [x for x in (r["spravy"].split("|") if "spravy" in r.keys() and r["spravy"] else [r["sprava"]]) if x]
+    chastyny = []
+    for n in nomery:
+        m = re.match(r"^([CTF])-(\d+)/(\d+)$", n)
+        if m:
+            chastyny.append(rf"(?:{m.group(1)}\s?[‐‑–-]\s?)?{m.group(2)}/{m.group(3)}")
+    return re.compile(r"(?<![\d/])(?:" + "|".join(chastyny) + r")(?![\d/])") if chastyny else None
+
+
+def k_liniia(a):
+    """Лінія практики: рішення, що посилаються на ключове (і, з --hlybyna 2, на них), хронологічно — з результатом,
+    складом і номерами пунктів, де згадано ключову справу."""
+    con, m = zjednannia()
+    r = odne(con, a.ident)
+    iu = ye_iuropa(con)
+    pershi = {x for (x,) in con.execute("SELECT z FROM posylannia WHERE na = ?", (r["celex"],))} - {r["celex"]}
+    riven = {c: 1 for c in pershi}
+    if a.hlybyna >= 2:
+        for x in list(pershi):
+            for (z,) in con.execute("SELECT z FROM posylannia WHERE na = ?", (x,)):
+                if z not in riven and z != r["celex"]:
+                    riven[z] = 2
+    u, p = umovy(a)
+    if getattr(a, "rezultat", None):
+        if not iu:
+            raise SystemExit("--rezultat працює лише з повним індексом (дані IUROPA); зараз — шар CELLAR.")
+        u.append("r.celex IN (SELECT celex FROM rezultaty WHERE rezultat LIKE ?)"); p.append(f"%{a.rezultat}%")
+    rr = []
+    spysok = list(riven)
+    for i in range(0, len(spysok), 500):
+        chunk = spysok[i:i + 500]
+        rr += con.execute(f"SELECT r.* FROM rishennia r WHERE r.celex IN ({','.join('?' * len(chunk))})"
+                          + "".join(f" AND {x}" for x in u), chunk + p).fetchall()
+    # пункти зі згадкою ключової справи і фільтр --tekst — за текстами пунктів
+    zgadky, tekst_ok = {}, None
+    if rr and not a.bez_punktiv:
+        sudy = sorted({"C" if x["sud"] == "Суд" else "T" for x in rr})
+        potribni_punkty(sudy)
+        rx = nomery_dlia_tekstu(r)
+        if a.tekst:
+            tekst_ok = set()
+        for s in sudy:
+            con.execute(f"ATTACH DATABASE ? AS l{s}", (shliakh(s),))
+            celexy = [x["celex"] for x in rr if (x["sud"] == "Суд") == (s == "C")]
+            for i in range(0, len(celexy), 500):
+                chunk = celexy[i:i + 500]
+                if rx:
+                    for c, n, t in con.execute(f"SELECT celex, n, tekst FROM l{s}.punkty WHERE celex IN "
+                                               f"({','.join('?' * len(chunk))})", chunk):
+                        if rx.search(t):
+                            zgadky.setdefault(c, []).append(n)
+                if a.tekst:
+                    try:
+                        for (c,) in con.execute(f"SELECT DISTINCT pp.celex FROM (SELECT rowid AS rid FROM l{s}.punkty_fts "
+                                                f"WHERE punkty_fts MATCH ?) f JOIN l{s}.punkty pp ON pp.rowid = f.rid "
+                                                f"WHERE pp.celex IN ({','.join('?' * len(chunk))})", [a.tekst, *chunk]):
+                            tekst_ok.add(c)
+                    except sqlite3.OperationalError as e:
+                        raise SystemExit(f"Помилка запиту FTS5 (--tekst): {e}")
+    if tekst_ok is not None:
+        rr = [x for x in rr if x["celex"] in tekst_ok]
+    rr.sort(key=lambda x: (x["data"], x["sprava"]))
+    print(f"Лінія практики від {r['sprava']} ({data_ua(r['data'])}; {r['sud']}, {sklad_ua(r['sklad']) or 'склад не зазначено'}"
+          + (f"; результат: {rezultat_ua(con, r['celex'])}" if iu and rezultat_ua(con, r['celex']) else "") + ")")
+    print(f"Рішень, що посилаються: {sum(1 for v in riven.values() if v == 1)} безпосередньо"
+          + (f", ще {sum(1 for v in riven.values() if v == 2)} — на них (другий рівень)" if a.hlybyna >= 2 else "")
+          + (f"; після фільтрів — {len(rr)}" if u or a.tekst or getattr(a, 'rezultat', None) else ""))
+    riadky = []
+    for x in rr:
+        d = riadok(x, sorted(set(zgadky.get(x["celex"], []))))
+        d["riven"] = riven[x["celex"]]
+        if iu:
+            d["rezultat"] = rezultat_ua(con, x["celex"])
+        riadky.append(d)
+    roky, vp = {}, 0
+    for d in riadky:
+        roky[d["data"][:4]] = roky.get(d["data"][:4], 0) + 1
+        vp += "Велика палата" in (d["sklad"] or "")
+    if riadky:
+        print("За роками: " + ", ".join(f"{k} — {v}" for k, v in sorted(roky.items())) + f"; Велика палата — {vp}")
+    if a.vyvid:
+        global KOLONKY
+        KOLONKY = ["riven"] + KOLONKY
+        vyvesty(riadky, a.vyvid, m)
+    for d in riadky[:a.limit]:
+        st = d["storony"] if len(d["storony"]) <= 90 else d["storony"][:87] + "…"
+        print(f"{'  ' if d['riven'] == 1 else '  ↳ '}{data_ua(d['data'])}  {d['sprava']:<11} {d['sud']}, "
+              f"{d['sklad'] or 'склад не зазначено'}; {d['provadzhennia'] or '—'}{'; ' + d['derzhava'] if d['derzhava'] else ''}")
+        print(f"      {st}")
+        if d.get("rezultat"):
+            print(f"      результат: {d['rezultat']}")
+        if d["punkty"]:
+            print(f"      згадує {r['sprava']} у пп. {d['punkty']}")
+        elif d["riven"] == 2:
+            print("      другий рівень: посилається на рішення першого рівня")
+        elif not a.bez_punktiv and d["tekst"].startswith("текст за пунктами"):
+            print(f"      номера {r['sprava']} у тексті не знайдено (посилання — з метаданих)")
+    if len(riadky) > a.limit and not a.vyvid:
+        print(f"… ще {len(riadky) - a.limit}; усі — --vyvid r.xlsx або --limit")
+    print(pidpys(m))
 
 
 def k_kody(a):
@@ -927,7 +1053,8 @@ def filtry(sp):
     sp.add_argument("--storona")
     sp.add_argument("--vytiah", action="store_true")
     sp.add_argument("--rezultat", help="результат процедури (IUROPA): successful, unfounded, inadmissible, …")
-    sp.add_argument("--sort", choices=["vidpovidnist", "data"], default="vidpovidnist")
+    sp.add_argument("--sort", choices=["vidpovidnist", "data", "posylannia"], default="vidpovidnist",
+                    help="posylannia — за кількістю рішень, що посилаються на це рішення")
     sp.add_argument("--limit", type=int, default=30)
     sp.add_argument("--vyvid")
 
@@ -945,6 +1072,10 @@ def main():
     x = s.add_parser("tekst"); x.add_argument("ident"); x.add_argument("--punkty"); x.add_argument("--shukaty")
     x.add_argument("--kontekst", type=int, default=0); x.add_argument("--rezoliutyvna", action="store_true")
     x.add_argument("--vyvid")
+    x = s.add_parser("liniia"); x.add_argument("ident"); filtry(x)
+    x.add_argument("--hlybyna", type=int, default=1, choices=[1, 2])
+    x.add_argument("--bez-punktiv", dest="bez_punktiv", action="store_true",
+                   help="не завантажувати тексти пунктів (без номерів пунктів зі згадкою і без --tekst)")
     x = s.add_parser("posylannia"); x.add_argument("ident")
     x.add_argument("--napriam", choices=["vykhidni", "vkhidni", "obydva"], default="obydva")
     x.add_argument("--hlybyna", type=int, default=1); x.add_argument("--limit", type=int, default=40)
@@ -957,7 +1088,7 @@ def main():
     if a.dzherelo:
         os.environ["CJEU_DZHERELO"] = a.dzherelo
     {"indeks": k_indeks, "poshuk": k_poshuk, "novi": k_novi, "kartka": k_kartka, "tekst": k_tekst,
-     "posylannia": k_posylannia, "kody": k_kody, "zhyvo": k_zhyvo, "eurlex": k_eurlex}[a.cmd](a)
+     "posylannia": k_posylannia, "liniia": k_liniia, "kody": k_kody, "zhyvo": k_zhyvo, "eurlex": k_eurlex}[a.cmd](a)
 
 
 if __name__ == "__main__":

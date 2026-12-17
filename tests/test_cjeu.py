@@ -40,6 +40,14 @@ class Dopomizhni(unittest.TestCase):
     def test_punkty(self):
         self.assertEqual(cjeu.rozibraty_punkty("3-5, 9"), {3, 4, 5, 9})
 
+    def test_nomery_dlia_tekstu(self):
+        r = {"sprava": "C-585/18", "spravy": "|C-585/18|C-624/18|C-625/18|"}
+        rx = cjeu.nomery_dlia_tekstu(r)
+        for t in ("judgment of 19 November 2019, A. K., C‑585/18, C‑624/18", "Joined Cases C-624/18 and", "(Case 585/18)"):
+            self.assertTrue(rx.search(t), t)
+        for t in ("C-585/181", "C-1585/18", "T-585/18/19"):
+            self.assertFalse(rx.search(t), t)
+
     def test_obiednani_spravy(self):
         self.assertEqual(zbir.spravy_z_nazvy("Judgment#A v B#Keywords#Joined Cases C-585/18, C-624/18 and C-625/18.",
                                              "62018CJ0585"), "|C-585/18|C-624/18|C-625/18|")
@@ -90,6 +98,8 @@ class NaSyntetychnomuIndeksi(unittest.TestCase):
         for c, n, t in [("62019CJ0791", 1, "By its application, the Commission claims …"),
                         ("62019CJ0791", 134, "a system of political control of the content of judicial decisions, "
                                              "that such a disciplinary regime include rules"),
+                        ("62019CJ0791", 2, "see judgment of 19 November 2019, A. K. and Others, C‑585/18, C‑624/18 "
+                                           "and C‑625/18, paragraph 120"),
                         ("62018CJ0585", 120, "independence of the disciplinary chamber")]:
             cur = db.execute("INSERT INTO punkty VALUES (?,?,?,?)", (c, n, "", t))
             db.execute("INSERT INTO punkty_fts(rowid, tekst) VALUES (?, ?)", (cur.lastrowid, t))
@@ -132,6 +142,21 @@ class NaSyntetychnomuIndeksi(unittest.TestCase):
     def test_tekst_punkty(self):
         v = self.vykonaty(cjeu.k_tekst, ident="C-791/19", punkty="134", shukaty=None, kontekst=0, rezoliutyvna=False)
         self.assertIn("п. 134. a system of political control", v)
+
+    def test_liniia(self):
+        v = self.vykonaty(cjeu.k_liniia, ident="C-624/18", hlybyna=1, bez_punktiv=False, rezultat=None)
+        self.assertIn("Лінія практики від C-585/18", v)
+        self.assertIn("Рішень, що посилаються: 1 безпосередньо", v)
+        self.assertIn("C-791/19", v)
+        self.assertIn("згадує C-585/18 у пп. 2", v)
+        v = self.vykonaty(cjeu.k_liniia, ident="C-585/18", hlybyna=1, bez_punktiv=False, rezultat=None,
+                          tekst='"political control"')
+        self.assertIn("після фільтрів — 1", v)
+
+    def test_sort_posylannia(self):
+        v = self.vykonaty(cjeu.k_poshuk, sklad="velyka", sort="posylannia")
+        self.assertLess(v.index("C-585/18"), v.index("C-791/19"))
+        self.assertIn("посилаються рішень: 1", v)
 
     def test_posylannia(self):
         v = self.vykonaty(cjeu.k_posylannia, ident="62019CJ0791", napriam="obydva", hlybyna=1, limit=10)

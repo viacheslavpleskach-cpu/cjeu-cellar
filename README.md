@@ -47,12 +47,14 @@ python3 -I cjeu.py novi --z 2026-12-01 --sud C
 python3 -I cjeu.py kartka C-791/19            # або ECLI:EU:C:2021:596, 62019CJ0791, номер об'єднаної справи
 python3 -I cjeu.py tekst C-791/19 --punkty 134-139 | --shukaty "content of judicial decisions" --kontekst 1 | --rezoliutyvna
 python3 -I cjeu.py posylannia C-585/18 --napriam vkhidni --hlybyna 2
+python3 -I cjeu.py liniia C-64/16 --provadzhennia nevykonannia --rezultat successful   # лінія практики: хто посилається, результат, пункти зі згадкою
+python3 -I cjeu.py poshuk --slova '"independence of judges"' --sort posylannia     # за кількістю рішень, що посилаються
 python3 -I cjeu.py kody                       # коди складу суду й видів провадження з українськими назвами
 python3 -I cjeu.py zhyvo C-123/26             # напряму з CELLAR — рішення, якого ще немає в індексі
 python3 -I cjeu.py eurlex 'DN = 62023CJ???? AND Text ~ "independence of judges"'   # через процес «Пошук EUR-Lex» (gh)
 ```
 
-Офлайн-тести — `tests/test_cjeu.py` (процес «Тести cjeu-cellar» після push у код). Регресійні приклади — `tests/pryklady.py` (8 стабільних запитів `cjeu.py` і пороги кількостей): у «Збірці шару CELLAR» вони перевіряють щойно зібраний індекс перед публікацією; за збою реліз `shar-cellar` не оновлюється (лишається попередній). З `--povnyi` той самий файл перевіряє повний індекс у процесі «Збірка індексу Суду ЄС» приватного `cjeu-indeks`. Тоді додаються приклади I01–I04 (палата, результат, запит, тези, тексти IUROPA, `--rezultat`) і пороги даних IUROPA; рядки очікуваного виводу містять лише назви полів і номери справ.
+Офлайн-тести — `tests/test_cjeu.py` (процес «Тести cjeu-cellar» після push у код). Регресійні приклади — `tests/pryklady.py` (8 стабільних запитів `cjeu.py` і пороги кількостей): у «Збірці шару CELLAR» вони перевіряють щойно зібраний індекс перед публікацією; за збою реліз `shar-cellar` не оновлюється (лишається попередній). З `--povnyi` той самий файл перевіряє повний індекс у процесі «Збірка індексу Суду ЄС» приватного `cjeu-indeks`. Тоді додаються приклади I01–I06 (палата, результат, запит, тези, тексти IUROPA, `--rezultat`, `liniia`, рішення лише з IUROPA) і пороги даних IUROPA; рядки очікуваного виводу містять лише назви полів і номери справ.
 
 ## Як збирається
 
