@@ -7,6 +7,7 @@ posylannia, kody, zhyvo, eurlex; реєстр .xlsx / .tsv.
 Версія 1.1.0 (16.12.2026): повний індекс (CELLAR + IUROPA) з приватного cjeu-indeks, коли є доступ (gh) —
 палата й склад суду, процедури й результати, тези, ключові слова IUROPA, національний суд запиту, посилання IUROPA,
 тексти IUROPA там, де в CELLAR лише резюме чи французька; --rezultat; без доступу — шар CELLAR, як раніше.
+Версія 1.1.1 (17.12.2026): процедура без результату (преюдиційні запити) — без «: None».
 
 Індекс (SQLite + FTS5) збирає публічний репозиторій viacheslavpleskach-cpu/cjeu-cellar (процес «Збірка шару
 CELLAR») і публікує в релізі «shar-cellar»; скрипт сам завантажує його в ~/.cache/cjeu (CJEU_CACHE) і далі працює
@@ -60,7 +61,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSIIA = "1.1.0"
+VERSIIA = "1.1.1"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -304,7 +305,7 @@ def ye_iuropa(con):
 
 
 def rezultat_ua(con, celex):
-    return "; ".join(f"{p}: {r}" for p, r in con.execute(
+    return "; ".join(f"{p}: {r}" if r else p for p, r in con.execute(  # у преюдиційних результату немає
         "SELECT protsedura, rezultat FROM rezultaty WHERE celex = ? ORDER BY nomer", (celex,)))
 
 
