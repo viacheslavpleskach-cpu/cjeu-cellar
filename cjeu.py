@@ -13,6 +13,8 @@ posylannia, kody, zhyvo, eurlex; реєстр .xlsx / .tsv.
 з IUROPA (zapys = 'iuropa') — посилання на InfoCuria; позначка розбіжності судді-доповідача CELLAR / IUROPA.
 Версія 1.3.0 (17.12.2026): галузі права (індекс схеми 3: коди довідника практики й предметної галузі CELLAR, ознаки
 змісту) і значення для України — фільтри --haluz, --znachennia, команда haluzi, рядки в kartka й колонки реєстру.
+Версія 1.3.1 (18.12.2026): meta.json релізу перевіряється не рідше ніж раз на 10 хв (було — раз на 6 год), тож індекс,
+перезібраний того самого дня, підхоплюється одразу; межа — змінна CJEU_PEREVIRKA_KHV (хвилини, 0 — щоразу).
 
 Індекс (SQLite + FTS5) збирає публічний репозиторій viacheslavpleskach-cpu/cjeu-cellar (процес «Збірка шару
 CELLAR») і публікує в релізі «shar-cellar»; скрипт сам завантажує його в ~/.cache/cjeu (CJEU_CACHE) і далі працює
@@ -66,7 +68,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSIIA = "1.3.0"
+VERSIIA = "1.3.1"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -232,6 +234,14 @@ def zapysaty_stan(st):
     json.dump(st, open(os.path.join(KESH, "lokalni.json"), "w", encoding="utf-8"), indent=1)
 
 
+def mezha_perevirky():
+    """Скільки секунд вважати meta.json релізу свіжим (CJEU_PEREVIRKA_KHV, хвилини; типово 10)."""
+    try:
+        return max(0.0, float(os.environ.get("CJEU_PEREVIRKA_KHV", "10"))) * 60
+    except ValueError:
+        return 600.0
+
+
 def onovyty(prymusovo=False, punkty=(), tykho=False):
     """Метадані — завжди; тексти пунктів — лише для судів із punkty ('C', 'T'). Повертає meta.json релізу."""
     global REZHYM, FAILY, KESH
@@ -239,7 +249,7 @@ def onovyty(prymusovo=False, punkty=(), tykho=False):
     os.makedirs(KESH, exist_ok=True)
     perev = os.path.join(KESH, ".perevireno")
     m = lok_meta()
-    svizhe = m and os.path.exists(perev) and time.time() - os.path.getmtime(perev) < 6 * 3600
+    svizhe = m and os.path.exists(perev) and time.time() - os.path.getmtime(perev) < mezha_perevirky()
     if prymusovo or not svizhe or not os.path.exists(shliakh("meta")):
         try:
             tmp = os.path.join(KESH, "meta.json.tmp")

@@ -7,9 +7,11 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 import types
 import unittest
 
@@ -168,6 +170,51 @@ class NaSyntetychnomuIndeksi(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.vykonaty(cjeu.k_poshuk, haluz="sudova_vlada")
         self.assertNotIn("Галузі:", self.vykonaty(cjeu.k_kartka, ident="C-791/19"))
+
+
+class PerevirkaReliza(unittest.TestCase):
+    """onovyty: meta.json релізу перечитується після межі CJEU_PEREVIRKA_KHV, новий індекс підхоплюється (без мережі)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.stare = (cjeu.KESH, cjeu.REZHYM, cjeu.FAILY, cjeu.vidkryty_aktyv, cjeu.zavantazhyty_gz)
+        cjeu.KESH, cjeu.REZHYM, cjeu.FAILY = self.tmp, "cellar", cjeu.FAILY_CELLAR
+        self.reliz = {"zibrano": "2026-12-18T05:00:00Z", "fajly": {cjeu.FAILY["meta"] + ".gz": {"sha256": "a"}}}
+        self.vyklyky = []
+
+        def aktyv(nazva, kintsevyi):
+            self.vyklyky.append(nazva)
+            json.dump(self.reliz, open(kintsevyi, "w", encoding="utf-8"))
+
+        def gz(nazva, sha, kintsevyi):
+            self.vyklyky.append("gz:" + sha)
+            open(kintsevyi, "w").close()
+        cjeu.vidkryty_aktyv, cjeu.zavantazhyty_gz = aktyv, gz
+
+    def tearDown(self):
+        cjeu.KESH, cjeu.REZHYM, cjeu.FAILY, cjeu.vidkryty_aktyv, cjeu.zavantazhyty_gz = self.stare
+        os.environ.pop("CJEU_PEREVIRKA_KHV", None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_svizhyi_reliz_pidkhopliuietsia(self):
+        cjeu.onovyty(tykho=True)
+        self.assertEqual(self.vyklyky, ["meta.json", "gz:a"])
+        cjeu.onovyty(tykho=True)  # у межах 10 хв — без запиту
+        self.assertEqual(len(self.vyklyky), 2)
+        self.reliz = {"zibrano": "2026-12-18T07:00:00Z", "fajly": {cjeu.FAILY["meta"] + ".gz": {"sha256": "b"}}}
+        stare = time.time() - 11 * 60
+        os.utime(os.path.join(self.tmp, ".perevireno"), (stare, stare))
+        m = cjeu.onovyty(tykho=True)
+        self.assertEqual(self.vyklyky[2:], ["meta.json", "gz:b"])
+        self.assertEqual(m["zibrano"], "2026-12-18T07:00:00Z")
+
+    def test_mezha_zminnoiu(self):
+        os.environ["CJEU_PEREVIRKA_KHV"] = "0"
+        cjeu.onovyty(tykho=True)
+        cjeu.onovyty(tykho=True)
+        self.assertEqual(self.vyklyky.count("meta.json"), 2)
+        os.environ["CJEU_PEREVIRKA_KHV"] = "abc"
+        self.assertEqual(cjeu.mezha_perevirky(), 600.0)
 
 
 class Haluzi(unittest.TestCase):
