@@ -133,6 +133,15 @@ jobs:
       - name: Регресійні приклади (перед публікацією)
         # cjeu.py на щойно зібраному індексі: 8 стабільних прикладів і кількості; за збою реліз не оновлюється
         run: python3 -I tests/pryklady.py --teka vydannia --robocha "$RUNNER_TEMP/pryklady"
+      - name: Дані вкладки Judex
+        # judex-cj.json.gz — для вкладки «Практика Суду ЄС» сайту Judex (лише шар CELLAR); дата додавання «a» —
+        # з попереднього файла релізу. Збій цього кроку не зупиняє публікацію індексу (лишається попередній файл).
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/poperedni"
+          gh release download shar-cellar -p judex-cj.json.gz -D "$RUNNER_TEMP/poperedni" --clobber \
+            || echo "попереднього judex-cj.json.gz немає — перший випуск, без дати додавання"
+          python3 -I cellar/judex.py --teka vydannia --poperedni "$RUNNER_TEMP/poperedni/judex-cj.json.gz"
       - name: Реліз shar-cellar
         run: |
           gh release view shar-cellar >/dev/null 2>&1 || gh release create shar-cellar --latest \
