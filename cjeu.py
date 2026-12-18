@@ -11,6 +11,8 @@ posylannia, kody, zhyvo, eurlex; реєстр .xlsx / .tsv.
 Версія 1.2.0 (17.12.2026): liniia — лінія практики від ключового рішення (хто посилається, хронологічно, з результатом,
 складом і пунктами, де згадано ключову справу; другий рівень; фільтри; реєстр); poshuk --sort posylannia; рішення лише
 з IUROPA (zapys = 'iuropa') — посилання на InfoCuria; позначка розбіжності судді-доповідача CELLAR / IUROPA.
+Версія 1.3.0 (17.12.2026): галузі права (індекс схеми 3: коди довідника практики й предметної галузі CELLAR, ознаки
+змісту) і значення для України — фільтри --haluz, --znachennia, команда haluzi, рядки в kartka й колонки реєстру.
 
 Індекс (SQLite + FTS5) збирає публічний репозиторій viacheslavpleskach-cpu/cjeu-cellar (процес «Збірка шару
 CELLAR») і публікує в релізі «shar-cellar»; скрипт сам завантажує його в ~/.cache/cjeu (CJEU_CACHE) і далі працює
@@ -64,7 +66,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSIIA = "1.2.0"
+VERSIIA = "1.3.0"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -300,10 +302,16 @@ def pidpys(m):
     return s
 
 
+def perevirka_haluzei(con, a):
+    if (getattr(a, "haluz", None) or getattr(a, "znachennia", None)) and not ye_kolonka(con, "rishennia", "haluzi"):
+        raise SystemExit("--haluz і --znachennia потребують індексу схеми 3 (галузі) — оновіть індекс: indeks --onovyty")
+
+
 def zjednannia():
     m = onovyty()
     con = sqlite3.connect(shliakh("meta"))
     con.row_factory = sqlite3.Row
+    nazvy_haluzei(con)
     return con, m
 
 
@@ -441,7 +449,44 @@ def umovy(a, al="r"):
             u.append(f"{al}.{kol} LIKE ?"); p.append(f"%{v}%")
     if getattr(a, "vytiah", False):
         u.append(f"{al}.vytiah = 1")
+    if getattr(a, "haluz", None):
+        kody = [x.strip() for x in a.haluz.split(",") if x.strip()]
+        rozv = []
+        for k in kody:
+            zbig = [kk for kk, n in NAZVY_HALUZEI.items() if kk == k or k.lower() in n.lower()]
+            if not zbig:
+                raise SystemExit(f"--haluz: «{k}» — немає такої галузі (перелік — команда haluzi)")
+            rozv += zbig
+        u.append("(" + " OR ".join(f"{al}.haluzi LIKE ?" for _ in rozv) + ")"); p += [f"%|{k}|%" for k in rozv]
+    if getattr(a, "znachennia", None):
+        vv = [x.strip() for x in a.znachennia.split(",") if x.strip()]
+        if any(v not in ZNACHENNIA for v in vv):
+            raise SystemExit("--znachennia: 1, 2, 3 або 4 (через кому); 4 — лише внутрішні справи ЄС")
+        u.append("(" + " OR ".join(f"{al}.znachennia_ua LIKE ?" for _ in vv) + ")"); p += [f"%|{v}|%" for v in vv]
     return u, p
+
+
+ZNACHENNIA = {"1": "міжнародний договір України прямо відсилає до практики Суду ЄС", "2": "наближення законодавства (acquis)",
+              "3": "загальні стандарти правовладдя й прав людини", "4": "лише внутрішні справи ЄС"}
+NAZVY_HALUZEI = {}
+
+
+def nazvy_haluzei(con):
+    if not NAZVY_HALUZEI and con.execute("SELECT 1 FROM sqlite_master WHERE name = 'haluzi'").fetchone():
+        NAZVY_HALUZEI.update({k: n for k, n in con.execute("SELECT kod, nazva FROM haluzi")})
+    return NAZVY_HALUZEI
+
+
+def haluzi_ua(r):
+    if "haluzi" not in r.keys() or not r["haluzi"]:
+        return ""
+    return "; ".join(NAZVY_HALUZEI.get(k, k) for k in r["haluzi"].strip("|").split("|"))
+
+
+def znachennia_ua(r):
+    if "znachennia_ua" not in r.keys() or not r["znachennia_ua"]:
+        return ""
+    return "; ".join(ZNACHENNIA.get(k, k) for k in r["znachennia_ua"].strip("|").split("|"))
 
 
 def riadok(r, punkty=None, fragment=""):
@@ -450,10 +495,11 @@ def riadok(r, punkty=None, fragment=""):
             "dopovidach": r["dopovidach"], "gen_advokat": r["gen_advokat"], "storony": r["storony"],
             "kliuchovi_slova": r["kliuchovi_slova"], "rubryky": r["rubryky"].replace("|", "; "),
             "tekst": stan_tekstu(r), "punkty": ", ".join(str(n) for n in (punkty or [])), "fragment": fragment,
-            "url": url_rishennia(r)}
+            "url": url_rishennia(r), "haluzi": haluzi_ua(r), "znachennia_ua": znachennia_ua(r)}
 
 
-KOLONKY = ["sprava", "data", "sud", "sklad", "provadzhennia", "rezultat", "derzhava", "storony", "kliuchovi_slova",
+KOLONKY = ["sprava", "data", "sud", "sklad", "provadzhennia", "rezultat", "haluzi", "znachennia_ua", "derzhava", "storony",
+           "kliuchovi_slova",
            "rubryky", "dopovidach", "gen_advokat", "punkty", "fragment", "tekst", "tsytuiut", "ecli", "celex", "url"]
 
 
@@ -478,7 +524,8 @@ def vyvesty(riadky, shliakh_f, m):
             if c.value:
                 c.hyperlink = c.value
         shyryny = {"sprava": 13, "data": 11, "sud": 13, "sklad": 20, "provadzhennia": 26, "derzhava": 9, "storony": 45,
-                   "kliuchovi_slova": 80, "rubryky": 40, "rezultat": 40, "punkty": 16, "fragment": 70, "tekst": 30, "ecli": 22,
+                   "kliuchovi_slova": 80, "rubryky": 40, "rezultat": 40, "haluzi": 40,
+                   "znachennia_ua": 30, "punkty": 16, "fragment": 70, "tekst": 30, "ecli": 22,
                    "celex": 15, "url": 30}
         for jj, k in enumerate(KOLONKY, 1):
             ws.column_dimensions[openpyxl.utils.get_column_letter(jj)].width = shyryny.get(k, 16)
@@ -503,6 +550,8 @@ def druk_riadka(d):
     print(f"             {st}")
     if d.get("rezultat"):
         print(f"             результат: {d['rezultat']}")
+    if d.get("haluzi"):
+        print(f"             галузі: {d['haluzi']}")
     if "tsytuiut" in d:
         print(f"             посилаються рішень: {d['tsytuiut']}")
     if d["punkty"]:
@@ -537,6 +586,7 @@ def k_indeks(a):
 
 
 def poshuk(a, con, m):
+    perevirka_haluzei(con, a)
     u, p = umovy(a)
     iu = ye_iuropa(con)
     if getattr(a, "rezultat", None):
@@ -656,6 +706,9 @@ def k_kartka(a):
                 print(f"  Предметні ключові слова IUROPA: " + "; ".join(kl[:20]) + ("; …" if len(kl) > 20 else ""))
         else:
             print("IUROPA: рішення немає (ухвалене після останнього оновлення IUROPA чи не зшите) — лише дані CELLAR")
+    if haluzi_ua(r):
+        print(f"Галузі: {haluzi_ua(r)}")
+        print(f"Значення для України (оцінка СДІ): {znachennia_ua(r)}")
     print(f"Текст: {stan_tekstu(r)}")
     if r["rezoliutyvna"]:
         print("Резолютивна частина:\n" + textwrap.indent(textwrap.fill(r["rezoliutyvna"], 110), "  "))
@@ -792,6 +845,7 @@ def k_liniia(a):
             for (z,) in con.execute("SELECT z FROM posylannia WHERE na = ?", (x,)):
                 if z not in riven and z != r["celex"]:
                     riven[z] = 2
+    perevirka_haluzei(con, a)
     u, p = umovy(a)
     if getattr(a, "rezultat", None):
         if not iu:
@@ -869,6 +923,29 @@ def k_liniia(a):
             print(f"      номера {r['sprava']} у тексті не знайдено (посилання — з метаданих)")
     if len(riadky) > a.limit and not a.vyvid:
         print(f"… ще {len(riadky) - a.limit}; усі — --vyvid r.xlsx або --limit")
+    print(pidpys(m))
+
+
+def k_haluzi(a):
+    """Галузі права індексу: кількість рішень, вид значення для України, розділи й кластер вступних переговорів."""
+    con, m = zjednannia()
+    if not ye_kolonka(con, "rishennia", "haluzi"):
+        raise SystemExit("У цьому індексі галузей ще немає (потрібна схема 3) — indeks --onovyty")
+    u, p = umovy(a)
+    k = {kod: 0 for kod in NAZVY_HALUZEI}
+    for (h,) in con.execute("SELECT r.haluzi FROM rishennia r WHERE r.haluzi <> ''" + "".join(f" AND {x}" for x in u), p):
+        for x in h.strip("|").split("|"):
+            k[x] = k.get(x, 0) + 1
+    print("Галузі права (код — назва — рішень — вид значення для України — розділи переговорів, кластер):")
+    for kod, nazva, zn, rozd, kl, prym in con.execute("SELECT kod, nazva, znachennia, rozdily, klaster, prymitka FROM haluzi"):
+        print(f"  {kod:<24} {nazva}\n  {'':<24} {k.get(kod, 0)} рішень; {zn} — {ZNACHENNIA.get(str(zn), '')}"
+              + (f"; розділи {rozd.replace('|', ', ')}, кластер {kl.replace('|', ', ')}" if rozd else "")
+              + (f"\n  {'':<24} {prym}" if prym else ""))
+    bez = con.execute("SELECT count(*) FROM rishennia r WHERE coalesce(r.haluzi, '') = ''" + "".join(f" AND {x}" for x in u), p).fetchone()[0]
+    print(f"Без галузі: {bez} (немає ні кодів довідника практики, ні предметної галузі в CELLAR)")
+    print("Вид значення для України — оцінка СДІ, а не юридичний статус рішення: 1 — міжнародний договір України (Угода про "
+          "асоціацію, Договір про Енергетичне співтовариство) прямо відсилає до практики Суду ЄС; 2 — наближення законодавства; 3 — загальні стандарти правовладдя й прав людини; "
+          "4 — лише внутрішні справи ЄС.")
     print(pidpys(m))
 
 
@@ -1053,6 +1130,8 @@ def filtry(sp):
     sp.add_argument("--storona")
     sp.add_argument("--vytiah", action="store_true")
     sp.add_argument("--rezultat", help="результат процедури (IUROPA): successful, unfounded, inadmissible, …")
+    sp.add_argument("--haluz", help="галузь: код або частина назви, через кому (перелік — haluzi)")
+    sp.add_argument("--znachennia", help="значення для України: 1, 2, 3, 4 (через кому; 4 — лише внутрішні справи ЄС)")
     sp.add_argument("--sort", choices=["vidpovidnist", "data", "posylannia"], default="vidpovidnist",
                     help="posylannia — за кількістю рішень, що посилаються на це рішення")
     sp.add_argument("--limit", type=int, default=30)
@@ -1080,6 +1159,7 @@ def main():
     x.add_argument("--napriam", choices=["vykhidni", "vkhidni", "obydva"], default="obydva")
     x.add_argument("--hlybyna", type=int, default=1); x.add_argument("--limit", type=int, default=40)
     s.add_parser("kody")
+    x = s.add_parser("haluzi"); filtry(x)
     x = s.add_parser("zhyvo"); x.add_argument("ident"); x.add_argument("--mova", choices=["eng", "fra"])
     x.add_argument("--shukaty"); x.add_argument("--vyvid")
     x = s.add_parser("eurlex"); x.add_argument("zapyt"); x.add_argument("--storinok", type=int, default=1)
@@ -1088,7 +1168,7 @@ def main():
     if a.dzherelo:
         os.environ["CJEU_DZHERELO"] = a.dzherelo
     {"indeks": k_indeks, "poshuk": k_poshuk, "novi": k_novi, "kartka": k_kartka, "tekst": k_tekst,
-     "posylannia": k_posylannia, "liniia": k_liniia, "kody": k_kody, "zhyvo": k_zhyvo, "eurlex": k_eurlex}[a.cmd](a)
+     "posylannia": k_posylannia, "liniia": k_liniia, "haluzi": k_haluzi, "kody": k_kody, "zhyvo": k_zhyvo, "eurlex": k_eurlex}[a.cmd](a)
 
 
 if __name__ == "__main__":

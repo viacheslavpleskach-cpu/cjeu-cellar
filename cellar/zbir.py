@@ -35,7 +35,7 @@ SPARQL = 'https://publications.europa.eu/webapi/rdf/sparql'
 CELEX_URL = 'https://publications.europa.eu/resource/celex/'
 UA = 'SDI-cjeu/1.0'
 INTERVAL = 0.5          # с між початками запитів (≤ 2 запити на секунду)
-SKHEMA = 2
+SKHEMA = 3  # 3 — коди довідника практики, предметна галузь, галузі (haluzi.csv) і значення для України
 # Рішення: JUDG і JUDG_EXTRACT (рішення, опубліковані витягом; 196 рішень Загального суду станом на 14.12.2026)
 TYPY = ('<http://publications.europa.eu/resource/authority/resource-type/JUDG>',
         '<http://publications.europa.eu/resource/authority/resource-type/JUDG_EXTRACT>')
@@ -139,6 +139,19 @@ WHERE {
             ?m4 cdm:manifestation_manifests_expression ?e4 ; cdm:manifestation_type ?mt4 . BIND(STR(?mt4) AS ?mtFr) }
 } GROUP BY ?celex'''
 
+# Категорії: коди нового довідника практики (fd_578, ієрархічні: 4.08.01…) і предметна галузь (subject matter, усі роки).
+# Окремим легким запитом — щоб не множити рядки основного (≈1 с на рік × суд).
+Q_KAT = '''PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
+SELECT ?celex (GROUP_CONCAT(DISTINCT ?dn;separator="|") AS ?dovidnyk) (GROUP_CONCAT(DISTINCT ?sm;separator="|") AS ?predmet)
+WHERE {
+ %(typy)s
+ ?w cdm:work_has_resource-type ?typ ; cdm:resource_legal_id_celex ?c .
+ BIND(STR(?c) AS ?celex)
+ FILTER(STRSTARTS(?celex, "%(prefix)s") && !CONTAINS(?celex, "_"))
+ OPTIONAL { ?w cdm:case-law_is_about_concept_new_case-law ?x . BIND(STRAFTER(STR(?x), "fd_578/") AS ?dn) }
+ OPTIONAL { ?w cdm:resource_legal_is_about_subject-matter ?s . BIND(STRAFTER(STR(?s), "subject-matter/") AS ?sm) }
+} GROUP BY ?celex'''
+
 SPYSKY = ('sklad', 'provadzhennia', 'dopovidach', 'gen_advokat', 'derzhava', 'mova_provadzhennia',
           'rubryky', 'tsytuie', 'formaty_en', 'formaty_fr', 'vyd')
 
@@ -184,6 +197,7 @@ def cmd_perelik(a):
             for r in rows:
                 zapysy[r['celex']] = _zapys(r)
             print(f'{rik} {sud}: {n}', flush=True)
+    dodaty_katehorii(zapysy)
     os.makedirs(os.path.dirname(os.path.abspath(a.vyhid)), exist_ok=True)
     tmp = a.vyhid + '.tmp'
     with gzip.open(tmp, 'wt', encoding='utf-8') as f:
@@ -191,6 +205,85 @@ def cmd_perelik(a):
             f.write(json.dumps(zapysy[c], ensure_ascii=False) + '\n')
     os.replace(tmp, a.vyhid)
     print(f'перелік: {len(zapysy)} рішень → {a.vyhid}')
+
+
+def dodaty_katehorii(zapysy):
+    """Коди довідника практики й предметної галузі для всіх років переліку (≈150 легких запитів, кілька хвилин).
+    Помилка запиту не зупиняє перелік: у записах лишаються попередні коди (якщо були)."""
+    chastyny = sorted({c[:7] for c in zapysy})
+    pomylok = 0
+    for pref in chastyny:
+        try:
+            rows = sparql(Q_KAT % {'prefix': pref, 'typy': VALUES_TYPY})
+        except Exception as e:  # noqa: BLE001
+            pomylok += 1
+            print(f'  категорії {pref}: {str(e)[:120]}', flush=True)
+            continue
+        for r in rows:
+            z = zapysy.get(r['celex'])
+            if z is not None:
+                z['dovidnyk'] = sorted(filter(None, r['dovidnyk'].split('|')))
+                z['predmet'] = sorted(filter(None, r['predmet'].split('|')))
+    print(f'категорії: {len(chastyny)} частин, помилок {pomylok}', flush=True)
+
+
+HALUZI_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'haluzi.csv')
+# Ознаки змісту (у ланцюжку ключових слів, рубриках чи назві) — галузі, яких довідник практики не виділяє
+ZMIST = {
+    'sudova_vlada': re.compile(
+        r'independence of (?:the )?(?:judges|judiciary|courts|national courts|the judicial)|judicial independence|'
+        r'Article 19\(1\) TEU|second subparagraph of Article 19|irremovab|tribunal previously established by law|'
+        r'disciplinary (?:regime|proceedings|liability|chamber)[^#|]{0,60}judge|judges?[^#|]{0,60}disciplinary|'
+        r'Article 2 TEU|values of the (?:European )?Union|breaches of the principles of the rule of law', re.I),
+    'spravedlyvyi_sud': re.compile(r'effective judicial protection|Article 47 of the Charter|right to a fair trial|'
+                                   r'right to an effective remedy', re.I),
+}
+# Ті самі галузі за текстом пунктів: щонайменше POROH_PUNKTIV пунктів зі згадкою (вибірка 2017–2026: незалежність
+# суддів — 90 рішень Суду з порогом 3, зокрема C-64/16, C-585/18, C-216/18, C-487/19; ланцюжок ключових слів
+# преюдиційних рішень цього часто не містить)
+ZMIST_PUNKTIV = {
+    'sudova_vlada': re.compile(r'independence of (?:the )?(?:judges|judiciary|courts|national courts)|judicial independence|'
+                               r'Article 19\(1\) TEU|irremovab|tribunal previously established by law', re.I),
+    'spravedlyvyi_sud': re.compile(r'Article 47 of the Charter|effective judicial protection', re.I),
+}
+POROH_PUNKTIV = 3
+
+
+def haluzi_za_punktamy(punkty):
+    return {k for k, rx in ZMIST_PUNKTIV.items() if sum(1 for p in punkty if rx.search(p['tekst'])) >= POROH_PUNKTIV}
+
+
+def chytaty_haluzi(shliakh=HALUZI_CSV):
+    with open(shliakh, encoding='utf-8') as f:
+        return list(csv.DictReader(f))
+
+
+def haluzi_rishennia(dovidnyk, predmet, tekst, haluzi, dodatkovi=()):
+    """Галузі рішення: код довідника — до галузі з найдовшим збіжним префіксом (1.04.03.47 → spravedlyvyi_sud, а не
+    osnovni_prava); предметна галузь — точний збіг коду; ознаки змісту — ZMIST.
+    Повертає (ключі галузей, види значення для України рядком «|2|3|»: 1 — Угода прямо відсилає до практики Суду ЄС,
+    2 — наближення законодавства, 3 — загальні стандарти правовладдя й прав людини, 4 — внутрішні справи ЄС)."""
+    pref = [(p, h['kod']) for h in haluzi for p in h['dovidnyk'].split('|') if p]
+    sm = {k: h['kod'] for h in haluzi for k in h['predmet'].split('|') if k}
+    riven = {h['kod']: int(h['znachennia']) for h in haluzi}
+    kody = set()
+    for d in dovidnyk:
+        kr = [(len(p), k) for p, k in pref if d == p or d.startswith(p + '.')]
+        if kr:
+            kody.add(max(kr)[1])
+    kody |= {sm[x] for x in predmet if x in sm}
+    for k, rx in ZMIST.items():
+        if tekst and rx.search(tekst):
+            kody.add(k)
+    kody |= set(dodatkovi)
+    poriadok = [h['kod'] for h in haluzi]
+    kody = sorted(kody, key=poriadok.index)
+    zn = {riven[k] for k in kody}
+    if len(zn) > 1:
+        zn.discard(4)  # «внутрішні справи ЄС» — лише коли інших видів значення немає (процесуальні коди 3.x є майже скрізь)
+    zn = sorted(zn)
+    return kody, ('|' + '|'.join(map(str, zn)) + '|') if zn else ''
+
 
 
 def chytaty_perelik(shliakh):
@@ -429,7 +522,9 @@ def cmd_indeks(a):
     CREATE TABLE rishennia(celex TEXT PRIMARY KEY, ecli TEXT, sprava TEXT, sud TEXT, data TEXT, sklad TEXT,
       provadzhennia TEXT, dopovidach TEXT, gen_advokat TEXT, derzhava TEXT, mova_provadzhennia TEXT, rubryky TEXT,
       nazva TEXT, storony TEXT, kliuchovi_slova TEXT, nazva_mova TEXT, tekst_mova TEXT, tekst_format TEXT,
-      tekst_stan TEXT, vytiah INTEGER, k_punktiv INTEGER, rezoliutyvna TEXT, zmineno TEXT, vyd TEXT, spravy TEXT);
+      tekst_stan TEXT, vytiah INTEGER, k_punktiv INTEGER, rezoliutyvna TEXT, zmineno TEXT, vyd TEXT, spravy TEXT,
+      dovidnyk TEXT, predmet TEXT, haluzi TEXT, znachennia_ua TEXT);
+    CREATE TABLE haluzi(kod TEXT PRIMARY KEY, nazva TEXT, znachennia INTEGER, rozdily TEXT, klaster TEXT, prymitka TEXT);
     CREATE TABLE posylannia(z TEXT, na TEXT);
     CREATE VIRTUAL TABLE rishennia_fts USING fts5(celex UNINDEXED, nazva, storony, kliuchovi_slova, rubryky,
       tokenize='unicode61 remove_diacritics 2');
@@ -452,7 +547,10 @@ def cmd_indeks(a):
             if i % 2000 == 0:
                 print(f'  розбито {i}/{len(zavdannia)}', flush=True)
     stat = {'rishen': 0, 'za_sudom': {}, 'tekst_stan': {}, 'tekst_mova': {}, 'tekst_format': {}, 'punktiv': 0,
-            'vytiahiv': 0, 'posylan': 0, 'nema_z_variantom': 0}
+            'vytiahiv': 0, 'posylan': 0, 'nema_z_variantom': 0, 'haluzi': {}, 'znachennia_ua': {}, 'bez_haluzi': 0}
+    haluzi = chytaty_haluzi()
+    meta.executemany('INSERT INTO haluzi VALUES (?,?,?,?,?,?)', [(h['kod'], h['nazva'], int(h['znachennia']), h['rozdily'],
+                                                                 h['klaster'], h['prymitka']) for h in haluzi])
 
     def dodaty(d, k):
         d[k] = d.get(k, 0) + 1
@@ -466,12 +564,20 @@ def cmd_indeks(a):
         if stan == 'ok' and not r['punkty']:
             stan = 'reziume'
         sud = c[5:7]
-        meta.execute('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
+        hk, zn = haluzi_rishennia(z.get('dovidnyk', []), z.get('predmet', []), ' # '.join((kl, nazva, ' | '.join(z['rubryky']))),
+                                  haluzi, haluzi_za_punktamy(r['punkty']))
+        for k in hk:
+            dodaty(stat['haluzi'], k)
+        for x in (zn.strip('|').split('|') if zn else ['—']):
+            dodaty(stat['znachennia_ua'], x)
+        stat['bez_haluzi'] += not hk
+        meta.execute('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
             c, z['ecli'], sprava(c), SUDY.get(sud, sud), z['data'], '|'.join(z['sklad']), '|'.join(z['provadzhennia']),
             '|'.join(z['dopovidach']), '|'.join(z['gen_advokat']), '|'.join(z['derzhava']),
             '|'.join(z['mova_provadzhennia']), '|'.join(z['rubryky']), nazva, storony, kl, nm, j.get('mova', ''),
             r['format'], stan, int(r['vytiah']), len(r['punkty']), r['rezoliutyvna'], z['zmineno'],
-            '|'.join(z.get('vyd') or ['JUDG']), spravy_z_nazvy(z['nazva_en'] or z['nazva_fr'], c)))
+            '|'.join(z.get('vyd') or ['JUDG']), spravy_z_nazvy(z['nazva_en'] or z['nazva_fr'], c),
+            '|'.join(z.get('dovidnyk', [])), '|'.join(z.get('predmet', [])), ('|' + '|'.join(hk) + '|') if hk else '', zn))
         meta.execute('INSERT INTO rishennia_fts VALUES (?,?,?,?,?)', (c, nazva, storony, kl, ' | '.join(z['rubryky'])))
         for na in z['tsytuie']:
             meta.execute('INSERT INTO posylannia VALUES (?,?)', (c, na))
@@ -490,7 +596,8 @@ def cmd_indeks(a):
         if r['format']:
             dodaty(stat['tekst_format'], r['format'])
     meta.executescript('CREATE INDEX i_pos_na ON posylannia(na); CREATE INDEX i_pos_z ON posylannia(z);'
-                       'CREATE INDEX i_r_data ON rishennia(data); CREATE INDEX i_r_ecli ON rishennia(ecli);')
+                       'CREATE INDEX i_r_data ON rishennia(data); CREATE INDEX i_r_ecli ON rishennia(ecli);'
+                       'CREATE INDEX i_r_zn ON rishennia(znachennia_ua);')
     meta.commit()
     meta.execute('VACUUM')
     meta.close()

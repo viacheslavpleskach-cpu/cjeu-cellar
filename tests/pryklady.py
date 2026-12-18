@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Регресійні приклади шару CELLAR: перевірка щойно зібраного індексу перед публікацією релізу shar-cellar.
 
-Автор: В'ячеслав Плескач. 16.12.2026.
+Автор: В'ячеслав Плескач. 16.12.2026; галузі (P09, P10, пороги) — 18.12.2026.
 
 Запуск (у процесі «Збірка шару CELLAR», після кроку «Індекс»):
   python3 -I tests/pryklady.py --teka vydannia [--robocha /tmp/pryklady]
@@ -30,7 +30,8 @@ import cjeu  # noqa: E402
 def a(**kw):
     baza = {"sud": None, "vid": None, "do": None, "sklad": None, "provadzhennia": None, "derzhava": None,
             "dopovidach": None, "gen_advokat": None, "rubryka": None, "storona": None, "vytiah": False, "tekst": None,
-            "slova": None, "sort": "vidpovidnist", "limit": 1000, "vyvid": None, "rezultat": None}
+            "slova": None, "sort": "vidpovidnist", "limit": 1000, "vyvid": None, "rezultat": None, "haluz": None,
+            "znachennia": None}
     return types.SimpleNamespace(**{**baza, **kw})
 
 
@@ -66,6 +67,12 @@ PRYKLADY = [
     ("P08", "старий запис об'єднаних справ «28 to 30-62»",
      lambda: vyvid(cjeu.k_kartka, a(ident="C-29/62")),
      ["C-28/62", "C-30/62"]),
+    ("P09", "галузь «незалежність суддів»: C-64/16, C-585/18, C-791/19 (коди довідника й текст пунктів)",
+     lambda: vyvid(cjeu.k_poshuk, a(sud="C", haluz="sudova_vlada", vid="2018-01-01", do="2021-12-31")),
+     ["C-64/16", "C-585/18", "C-791/19"]),
+    ("P10", "державна допомога — вид значення 1 (ст. 264 Угоди про асоціацію)",
+     lambda: vyvid(cjeu.k_haluzi, a()),
+     ["derzhavna_dopomoha", "1 — міжнародний договір України прямо відсилає"]),
 ]
 
 # Лише для повного індексу (CELLAR + IUROPA, приватний cjeu-indeks): --povnyi
@@ -114,8 +121,12 @@ def kilkosti(m):
         zbii.append(f"рішень {m.get('rishen')} < 25 500")
     if m.get("tekst_stan", {}).get("ok", 0) < 21000:
         zbii.append(f"текст за пунктами {m.get('tekst_stan', {}).get('ok')} < 21 000")
-    if m.get("skhema", 0) < 2:
-        zbii.append(f"схема індексу {m.get('skhema')} < 2")
+    if m.get("skhema", 0) < 3:
+        zbii.append(f"схема індексу {m.get('skhema')} < 3")
+    if m.get("bez_haluzi", 10 ** 6) > 2000:
+        zbii.append(f"рішень без галузі {m.get('bez_haluzi')} > 2 000 (запит категорій CELLAR, імовірно, не вдався)")
+    if m.get("haluzi", {}).get("sudova_vlada", 0) < 80:
+        zbii.append(f"галузь sudova_vlada: {m.get('haluzi', {}).get('sudova_vlada')} < 80")
     return zbii
 
 

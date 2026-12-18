@@ -164,5 +164,93 @@ class NaSyntetychnomuIndeksi(unittest.TestCase):
         self.assertIn("висновок генерального адвоката", v)
 
 
+    def test_haluz_bez_skhemy_3(self):
+        with self.assertRaises(SystemExit):
+            self.vykonaty(cjeu.k_poshuk, haluz="sudova_vlada")
+        self.assertNotIn("Галузі:", self.vykonaty(cjeu.k_kartka, ident="C-791/19"))
+
+
+class Haluzi(unittest.TestCase):
+    """Розподіл за галузями (cellar/zbir.py) і таблиця cellar/haluzi.csv."""
+
+    def setUp(self):
+        self.h = zbir.chytaty_haluzi()
+
+    def test_tablytsia(self):
+        kody = [x["kod"] for x in self.h]
+        self.assertEqual(len(kody), len(set(kody)))
+        for x in self.h:
+            self.assertIn(x["znachennia"], {"1", "2", "3", "4"}, x["kod"])
+            self.assertTrue(x["nazva"], x["kod"])
+        dovidnyk = [d for x in self.h for d in x["dovidnyk"].split("|") if d]
+        self.assertEqual(len(dovidnyk), len(set(dovidnyk)), "код довідника в двох галузях")
+
+    def test_naidovshyi_prefiks_i_predmet(self):
+        hk, zn = zbir.haluzi_rishennia(["4.09.01"], ["AIDE"], "", self.h)
+        self.assertEqual(hk, ["derzhavna_dopomoha"])
+        self.assertEqual(zn, "|1|")
+        hk, _ = zbir.haluzi_rishennia(["1.04.03.47"], [], "", self.h)
+        self.assertIn("spravedlyvyi_sud", hk)
+        self.assertNotIn("osnovni_prava", hk)
+        self.assertEqual(zbir.haluzi_rishennia([], [], "", self.h), ([], ""))
+
+    def test_vnutrishni_lyshe_bez_inshykh(self):
+        self.assertEqual(zbir.haluzi_rishennia(["3.01"], [], "", self.h)[1], "|4|")
+        self.assertEqual(zbir.haluzi_rishennia(["3.01", "4.09"], [], "", self.h)[1], "|1|")
+
+    def test_zmist(self):
+        hk, zn = zbir.haluzi_rishennia([], [], "Independence of judges – Article 19(1) TEU", self.h)
+        self.assertIn("sudova_vlada", hk)
+        self.assertEqual(zn, "|3|")
+        punkty = [{"tekst": "the independence of the judiciary"}] * 3
+        self.assertEqual(zbir.haluzi_za_punktamy(punkty), {"sudova_vlada"})
+        self.assertEqual(zbir.haluzi_za_punktamy(punkty[:2]), set())
+
+
+class NaSyntetychnomuIndeksiSkhema3(NaSyntetychnomuIndeksi):
+    """Той самий індекс зі схемою 3: галузі й значення для України."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cjeu.NAZVY_HALUZEI.clear()
+        meta = sqlite3.connect(os.path.join(cls.tmp, cjeu.FAILY["meta"]))
+        for k in ("dovidnyk", "predmet", "haluzi", "znachennia_ua"):
+            meta.execute(f"ALTER TABLE rishennia ADD COLUMN {k} TEXT")
+        meta.execute("CREATE TABLE haluzi(kod TEXT, nazva TEXT, znachennia INTEGER, rozdily TEXT, klaster TEXT, "
+                     "prymitka TEXT)")
+        meta.executemany("INSERT INTO haluzi VALUES (?,?,?,?,?,?)",
+                         [("sudova_vlada", "Незалежність суддів", 3, "23", "1", ""),
+                          ("provadzhennia_ies", "Процесуальні питання судів ЄС", 4, "", "", "")])
+        meta.execute("UPDATE rishennia SET haluzi = '|sudova_vlada|', znachennia_ua = '|3|' WHERE sprava = 'C-791/19'")
+        meta.execute("UPDATE rishennia SET haluzi = '|provadzhennia_ies|', znachennia_ua = '|4|' WHERE sprava = 'C-585/18'")
+        meta.commit()
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        cjeu.NAZVY_HALUZEI.clear()
+
+    def test_haluz_bez_skhemy_3(self):
+        pass
+
+    def test_filtr_haluzi(self):
+        v = self.vykonaty(cjeu.k_poshuk, haluz="незалежн")
+        self.assertIn("C-791/19", v)
+        self.assertNotIn("C-585/18", v)
+        v = self.vykonaty(cjeu.k_poshuk, znachennia="4")
+        self.assertIn("C-585/18", v)
+        self.assertNotIn("C-791/19", v)
+        with self.assertRaises(SystemExit):
+            self.vykonaty(cjeu.k_poshuk, haluz="немає-такої")
+
+    def test_kartka_i_perelik(self):
+        v = self.vykonaty(cjeu.k_kartka, ident="C-791/19")
+        self.assertIn("Галузі: Незалежність суддів", v)
+        self.assertIn("Значення для України (оцінка СДІ): загальні стандарти", v)
+        v = self.vykonaty(cjeu.k_haluzi)
+        self.assertIn("sudova_vlada", v)
+        self.assertIn("1 рішень; 3", v)
+
 if __name__ == "__main__":
     unittest.main()
