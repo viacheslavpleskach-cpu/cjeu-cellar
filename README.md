@@ -81,6 +81,10 @@ python3 -I cellar/zbir.py teksty --hvylyn 10
 python3 -I cellar/zbir.py indeks --vyhid vydannia
 ```
 
+## Введення (з cjeu.py 1.4.0, 19.12.2026)
+
+Дати `--vid` / `--do` / `--z` — РРРР-ММ-ДД, ДД.ММ.РРРР чи РРРР, `--do` — включно (до 1.4.0 — ні). Невідомі `--sklad`, `--provadzhennia` (приймаються й англійські grand, full, extended, preliminary, infringement, annulment, appeal), `--derzhava`, `--rezultat`, `--dopovidach`, `--gen-advokat` — помилка з переліком чи підказкою. Слова з дефісом, косою рискою чи апострофом у `--tekst` / `--slova` беруться в лапки самі; `tekst --shukaty` і `zhyvo --shukaty` зводять нерозривні дефіси й апострофи («C-896/19» знаходить «C‑896/19»). Тести розбору введення — sdi-tools `tests/test_praktyka.py`.
+
 ## Пошук у вебсервісі EUR-Lex
 
 Процес «Пошук EUR-Lex» (`.github/workflows/eurlex.yml`, лише вручну) і скрипт `cellar/eurlex.py` звертаються до вебсервісу EUR-Lex (SOAP) з логіном і паролем власника, що зберігаються лише в секретах Actions (`EURLEX_KORYSTUVACH`, `EURLEX_PAROL`) і ніде не виводяться. Режими: `test` — тестовий набір; `poshuk` — запит `zapyt` мовою розширеного пошуку EUR-Lex (наприклад, `DN = 6????CJ???? AND Text ~ "independence of judges"`); `zvirka` — звірка повноти переліку CELLAR з EUR-Lex. Результат — у службовому релізі `eurlex-poshuk` (`ostannii.json` з `run_id`) і в підсумку запуску. Вебсервіс шукає, зокрема по тексту всіма мовами ЄС, але файлів документів не віддає. Добовий ліміт облікового запису — 1000 викликів; за запуск — не більше `maks_vyklykiv`.

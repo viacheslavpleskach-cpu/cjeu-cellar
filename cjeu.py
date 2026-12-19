@@ -68,7 +68,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSIIA = "1.3.1"
+VERSIIA = "1.4.0"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -426,6 +426,112 @@ def stan_tekstu(r):
     return s
 
 
+# ---------- перевірка введення (з 19.12.2026; ті самі правила — у hudoc.py і codices.py) ----------
+def data_iso(s, nazva="--vid"):
+    """Дата РРРР-ММ-ДД, ДД.ММ.РРРР чи РРРР → РРРР-ММ-ДД; неіснуюча дата чи інший формат — помилка (раніше фільтр
+    мовчки зникав: дати порівнювалися як рядки, і «01.01.2020» пропускала все)."""
+    if not s:
+        return s
+    t = s.strip()
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", t)
+    if m:
+        r, mi, d = m.groups()
+    elif re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", t):
+        d, mi, r = t.split(".")
+    elif re.fullmatch(r"\d{4}", t):
+        r, mi, d = t, "12" if nazva == "--do" else "1", "31" if nazva == "--do" else "1"
+    else:
+        raise SystemExit(f"{nazva}: «{s}» — дата має бути РРРР-ММ-ДД, ДД.ММ.РРРР або РРРР")
+    try:
+        return dt.date(int(r), int(mi), int(d)).isoformat()
+    except ValueError:
+        raise SystemExit(f"{nazva}: «{s}» — такої дати немає")
+
+
+def teka_dlia(shliakh_f):
+    """Створює теку для файла виводу (раніше — FileNotFoundError з traceback)."""
+    d = os.path.dirname(os.path.abspath(shliakh_f or "."))
+    if shliakh_f and not os.path.isdir(d):
+        os.makedirs(d, exist_ok=True)
+
+
+DEFISY = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u00ad": ""})
+APOSTROFY = str.maketrans({c: "'" for c in "’ʼ`´‘′"})
+
+
+def norm_tekst(s):
+    """Для пошуку фрази в тексті: нерозривні дефіси (у текстах — «C‑896/19») і варіанти апострофа → звичайні."""
+    return (s or "").translate(DEFISY).translate(APOSTROFY).lower()
+
+
+def fts_zapyt(q):
+    """Запит FTS5: слова з дефісом, апострофом чи косою рискою поза лапками беруться в лапки (FTS5 читає «self-government»
+    як стовпець «government», а «judge's» — як помилку синтаксису); нерозривні дефіси й варіанти апострофа зводяться."""
+    q = (q or "").translate(DEFISY).translate(APOSTROFY)
+    chastyny = re.split(r'("[^"]*")', q)
+    for i, ch in enumerate(chastyny):
+        if i % 2:
+            continue
+        chastyny[i] = re.sub(r"(?<![\w\"])(\w+(?:[-'/]\w+)+)(\*?)(?![\w\"])",
+                             lambda m: f'"{m.group(1)}"' + m.group(2), ch)
+    return "".join(chastyny)
+
+
+ALIAS_SKLAD_ENG = [("grand", "CHAMB_GD"), ("full", "FULL_COURT"), ("plenary", "FULL_COURT"), ("extended", "CHAMB_EXTD"),
+                   ("single", "JUDGE_SINGL"), ("appeal", "CHAMB_APPEAL")]
+ALIAS_PROV_ENG = [("prelim", "REFER_PREL"), ("reference", "REFER_PREL"), ("infring", "ACTION_FAIL_OBLIG"),
+                  ("failure to fulfil", "ACTION_FAIL_OBLIG"), ("annul", "ACTION_ANNU"), ("appeal", "APPEAL"),
+                  ("damage", "ACTION_DAM"), ("staff", "ACTION_STAFF"), ("failure to act", "ACTION_FAIL_ACT")]
+
+
+def pereviryty_argumenty(a):
+    """Невідомі значення фільтрів — помилка з переліком, а не «Знайдено рішень: 0»; дати й запити — до канонічної форми."""
+    for nazva in ("vid", "do", "z"):
+        if getattr(a, nazva, None):
+            setattr(a, nazva, data_iso(getattr(a, nazva), "--" + nazva))
+    if getattr(a, "vid", None) and getattr(a, "do", None) and a.vid > a.do:
+        raise SystemExit(f"--vid {a.vid} пізніше за --do {a.do}")
+    for pole in ("tekst", "slova"):
+        if getattr(a, pole, None):
+            setattr(a, pole, fts_zapyt(getattr(a, pole)))
+    if getattr(a, "sklad", None) and not a.sklad.strip().isdigit():
+        v = a.sklad.strip().lower()
+        kod = next((k for pref, k in ALIAS_SKLAD + ALIAS_SKLAD_ENG if v.startswith(pref)), None)
+        if not kod and not any(a.sklad.strip().upper() in k for k in SKLAD_OKREMI):
+            raise SystemExit(f"--sklad: «{a.sklad}» — можливі: номер палати (1–10), velyka, povnyi, rozshyrena, "
+                             f"odnoosibno, apeliatsiina чи код (команда kody)")
+        if kod:
+            a.sklad = {"CHAMB_GD": "velyka", "FULL_COURT": "povnyi", "CHAMB_EXTD": "rozshyrena",
+                       "JUDGE_SINGL": "odnoosibno", "CHAMB_APPEAL": "apeliatsiina"}[kod]
+    if getattr(a, "provadzhennia", None):
+        v = a.provadzhennia.strip()
+        kod = next((k for pref, k in ALIAS_PROV + ALIAS_PROV_ENG if v.lower().startswith(pref)), v.upper())
+        if kod not in PROVADZHENNIA:
+            raise SystemExit(f"--provadzhennia: «{v}» — можливі: preiudytsiine, nevykonannia, skasuvannia, apeliatsiia, "
+                             f"shkoda, sluzhba, bezdiialnist чи код (команда kody)")
+        a.provadzhennia = kod
+    if not any(getattr(a, x, None) for x in ("derzhava", "rezultat", "dopovidach", "gen_advokat")):
+        return
+    con, _ = zjednannia()
+    if getattr(a, "derzhava", None):
+        vsi = set()
+        for (d,) in con.execute("SELECT DISTINCT derzhava FROM rishennia WHERE derzhava IS NOT NULL"):
+            vsi |= {x for x in d.split("|") if x}
+        d = [x.strip().upper() for x in a.derzhava.split(",") if x.strip()]
+        zaivi = [x for x in d if x not in vsi]
+        if zaivi:
+            raise SystemExit(f"--derzhava: «{', '.join(zaivi)}» — потрібен код ISO-3 (POL, HUN, ROU…); в індексі є: "
+                             + ", ".join(sorted(vsi)))
+    if getattr(a, "rezultat", None) and ye_iuropa(con):
+        vsi = [r[0] for r in con.execute("SELECT DISTINCT rezultat FROM rezultaty WHERE rezultat IS NOT NULL")]
+        if not any(a.rezultat.lower() in x.lower() for x in vsi):
+            raise SystemExit(f"--rezultat: «{a.rezultat}» — можливі: {', '.join(sorted(vsi))}")
+    for pole in ("dopovidach", "gen_advokat"):
+        v = getattr(a, pole, None)
+        if v and not con.execute(f"SELECT 1 FROM rishennia WHERE {pole} LIKE ? LIMIT 1", (f"%{v}%",)).fetchone():
+            raise SystemExit(f"--{pole.replace('_', '-')}: «{v}» — такого прізвища в індексі немає (латиницею, як у CELLAR: Jürimäe, Lenaerts…)")
+
+
 def umovy(a, al="r"):
     u, p = [], []
     if getattr(a, "sud", None):
@@ -437,7 +543,7 @@ def umovy(a, al="r"):
     if getattr(a, "vid", None):
         u.append(f"{al}.data >= ?"); p.append(a.vid)
     if getattr(a, "do", None):
-        u.append(f"{al}.data < ?"); p.append(a.do)
+        u.append(f"{al}.data <= ?"); p.append(a.do)   # включно, як у hudoc.py і codices.py (до 19.12.2026 — «<»)
     if getattr(a, "sklad", None):
         v = a.sklad.strip()
         if v.isdigit():
@@ -740,8 +846,8 @@ def rozibraty_punkty(spec):
         if not ch:
             continue
         if "-" in ch:
-            x, y = ch.split("-", 1)
-            rez.update(range(int(x), int(y) + 1))
+            x, y = sorted((int(z) for z in ch.split("-", 1)))
+            rez.update(range(x, y + 1))
         else:
             rez.add(int(ch))
     return rez
@@ -764,8 +870,8 @@ def k_tekst(a):
     if a.rezoliutyvna:
         vyvid.append(("резолютивна частина", r["rezoliutyvna"]))
     elif a.shukaty:
-        f = a.shukaty.lower()
-        indeksy = [i for i, (_, _, t) in enumerate(vsi) if f in t.lower()]
+        f = norm_tekst(a.shukaty)
+        indeksy = [i for i, (_, _, t) in enumerate(vsi) if f in norm_tekst(t)]
         vybrani = sorted({j for i in indeksy for j in range(max(0, i - a.kontekst), min(len(vsi), i + a.kontekst + 1))})
         vyvid = [(f"п. {vsi[j][0]}" + (" ◄" if j in indeksy else ""), vsi[j][2]) for j in vybrani]
         log(f"Фраза «{a.shukaty}» — у {len(indeksy)} пп.: {', '.join(str(vsi[i][0]) for i in indeksy) or 'немає'}")
@@ -1057,8 +1163,8 @@ def k_zhyvo(a):
         open(a.vyvid, "w", encoding="utf-8").write(tekst + "\n\n" + DZHERELO + "\n")
         log(f"Записано: {a.vyvid}")
     elif a.shukaty:
-        f = a.shukaty.lower()
-        poz = [mm.start() for mm in re.finditer(re.escape(f), tekst.lower())]
+        f = norm_tekst(a.shukaty)
+        poz = [mm.start() for mm in re.finditer(re.escape(f), norm_tekst(tekst))]
         print(f"Фраза «{a.shukaty}» — {len(poz)} разів")
         for p in poz[:10]:
             print("…" + tekst[max(0, p - 400):p + 400].replace("\n", " ") + "…\n")
@@ -1177,6 +1283,9 @@ def main():
     a = ap.parse_args()
     if a.dzherelo:
         os.environ["CJEU_DZHERELO"] = a.dzherelo
+    pereviryty_argumenty(a)
+    if getattr(a, "vyvid", None):
+        teka_dlia(a.vyvid)
     {"indeks": k_indeks, "poshuk": k_poshuk, "novi": k_novi, "kartka": k_kartka, "tekst": k_tekst,
      "posylannia": k_posylannia, "liniia": k_liniia, "haluzi": k_haluzi, "kody": k_kody, "zhyvo": k_zhyvo, "eurlex": k_eurlex}[a.cmd](a)
 
