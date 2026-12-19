@@ -253,6 +253,20 @@ class Haluzi(unittest.TestCase):
         self.assertEqual(zbir.haluzi_za_punktamy(punkty), {"sudova_vlada"})
         self.assertEqual(zbir.haluzi_za_punktamy(punkty[:2]), set())
 
+    def test_dystsyplinarna_vidpovidalnist_suddiv(self):
+        # C-792/22: два пункти про незалежність і пункти про дисциплінарну відповідальність судді
+        punkty = [{"tekst": "the independence of the courts must be preserved"},
+                  {"tekst": "in order to preserve that independence, not to expose the judges to disciplinary proceedings"},
+                  {"tekst": "As regards the possible incurring of disciplinary liability on the part of a national judge"}]
+        self.assertEqual(zbir.haluzi_za_punktamy(punkty), {"sudova_vlada"})
+        # службовці ЄС — не судді
+        sluzhba = [{"tekst": "disciplinary proceedings against the official were opened"}] * 3
+        self.assertEqual(zbir.haluzi_za_punktamy(sluzhba), set())
+        # лише назва цитованого рішення — не ознака
+        tsytaty = [{"tekst": "(judgment of 15 July 2021, Commission v Poland (Disciplinary regime for judges), "
+                             "C-791/19, EU:C:2021:596, paragraph 52)"}] * 3
+        self.assertEqual(zbir.haluzi_za_punktamy(tsytaty), set())
+
 
 class NaSyntetychnomuIndeksiSkhema3(NaSyntetychnomuIndeksi):
     """Той самий індекс зі схемою 3: галузі й значення для України."""

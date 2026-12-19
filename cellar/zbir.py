@@ -241,16 +241,26 @@ ZMIST = {
 # Ті самі галузі за текстом пунктів: щонайменше POROH_PUNKTIV пунктів зі згадкою (вибірка 2017–2026: незалежність
 # суддів — 90 рішень Суду з порогом 3, зокрема C-64/16, C-585/18, C-216/18, C-487/19; ланцюжок ключових слів
 # преюдиційних рішень цього часто не містить)
+# Дисциплінарна відповідальність суддів — теж ознака галузі «судова влада» (19.12.2026: C-792/22 мала лише 2 пункти
+# про незалежність, а про дисциплінарну відповідальність судді — 6; на індексі 19.12.2026 правило додає C-55/20,
+# C-792/22, C-680/25). «Судді» поруч обов'язково — інакше потрапили б дисциплінарні справи службовців ЄС.
 ZMIST_PUNKTIV = {
     'sudova_vlada': re.compile(r'independence of (?:the )?(?:judges|judiciary|courts|national courts)|judicial independence|'
-                               r'Article 19\(1\) TEU|irremovab|tribunal previously established by law', re.I),
+                               r'Article 19\(1\) TEU|irremovab|tribunal previously established by law|'
+                               r'disciplinary (?:regime|proceedings|liability|offen[cs]es?|sanctions?|penalt(?:y|ies)|chamber|'
+                               r'investigation|procedure)[^.;]{0,100}\bjudges?\b|\bjudges?\b[^.;]{0,100}\bdisciplinary\b', re.I),
     'spravedlyvyi_sud': re.compile(r'Article 47 of the Charter|effective judicial protection', re.I),
 }
 POROH_PUNKTIV = 3
+# Назви цитованих рішень («Commission v Poland (Disciplinary regime for judges)») — не зміст рішення: без цього
+# рішення з інших галузей, що лише цитують C-791/19 щодо процедури (C-45/21, C-158/21, C-638/19), потрапляли б у галузь
+NAZVY_SPRAV = re.compile(r'\((?:Disciplinary regime for judges|Independence of (?:the )?(?:Supreme Court|ordinary courts)|'
+                         r'Retirement age of judges|Muzzle law|Independence and private life of judges)[^)]*\)', re.I)
 
 
 def haluzi_za_punktamy(punkty):
-    return {k for k, rx in ZMIST_PUNKTIV.items() if sum(1 for p in punkty if rx.search(p['tekst'])) >= POROH_PUNKTIV}
+    teksty = [NAZVY_SPRAV.sub('', p['tekst']) for p in punkty]
+    return {k for k, rx in ZMIST_PUNKTIV.items() if sum(1 for t in teksty if rx.search(t)) >= POROH_PUNKTIV}
 
 
 def chytaty_haluzi(shliakh=HALUZI_CSV):
