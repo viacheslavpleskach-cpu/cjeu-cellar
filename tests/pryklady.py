@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Регресійні приклади шару CELLAR: перевірка щойно зібраного індексу перед публікацією релізу shar-cellar.
 
-Автор: В'ячеслав Плескач. 16.12.2026; галузі (P09, P10, пороги) — 18.12.2026.
+Автор: В'ячеслав Плескач. 16.12.2026; галузі (P09, P10, пороги) — 18.12.2026; нуль і розширення (P11, P12), пороги розбору
+нумерації — 20.12.2026 (аудит практики № 26, 34).
 
 Запуск (у процесі «Збірка шару CELLAR», після кроку «Індекс»):
   python3 -I tests/pryklady.py --teka vydannia [--robocha /tmp/pryklady]
@@ -73,6 +74,14 @@ PRYKLADY = [
     ("P10", "державна допомога — вид значення 1 (ст. 264 Угоди про асоціацію)",
      lambda: vyvid(cjeu.k_haluzi, a()),
      ["derzhavna_dopomoha", "1 — міжнародний договір України прямо відсилає"]),
+    # аудит практики № 34 (20.12.2026): контрольований нуль — фраза без збігу, а ширший варіант (основи слів), який
+    # cjeu.py пропонує за нуля, знаходить C-791/19 (на індексі 20.12.2026 — 36 рішень)
+    ("P11", "нуль за фразою «disciplinary regimes for judges»",
+     lambda: vyvid(cjeu.k_poshuk, a(sud="C", tekst='"disciplinary regimes for judges"')),
+     ["Знайдено рішень: 0"]),
+    ("P12", "розширення нуля P11: основи слів — C-791/19",
+     lambda: vyvid(cjeu.k_poshuk, a(sud="C", tekst="disciplin* AND regim* AND judge*")),
+     ["C-791/19", "C-204/21"]),
 ]
 
 # Лише для повного індексу (CELLAR + IUROPA, приватний cjeu-indeks): --povnyi
@@ -127,6 +136,14 @@ def kilkosti(m):
         zbii.append(f"рішень без галузі {m.get('bez_haluzi')} > 2 000 (запит категорій CELLAR, імовірно, не вдався)")
     if m.get("haluzi", {}).get("sudova_vlada", 0) < 80:
         zbii.append(f"галузь sudova_vlada: {m.get('haluzi', {}).get('sudova_vlada')} < 80")
+    rb = m.get("rozbir") or {}
+    if m.get("skhema", 0) >= 4 and not m.get("iuropa_rishen"):
+        # замір 20.12.2026 (аудит № 26): пропуск номерів без «…» — 279, повтор — 53 на ≈24 тис. текстів; різке зростання —
+        # ознака зміни розмітки CELLAR чи збою розбору
+        if rb.get("propusk", 0) > 1000:
+            zbii.append(f"пропуск номерів пунктів без «…»: {rb.get('propusk')} > 1 000 (розбір, імовірно, зламався)")
+        if rb.get("povtor", 0) > 300:
+            zbii.append(f"повтор номера пункту: {rb.get('povtor')} > 300 (розбір, імовірно, зламався)")
     return zbii
 
 

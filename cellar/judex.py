@@ -9,8 +9,15 @@
   python3 -I cellar/judex.py --teka vydannia [--poperedni старий/judex-cj.json.gz]
 
 Лише стандартна бібліотека Python (і cjeu.py з кореня репозиторію — назви складу суду й видів провадження).
+
+Походження (з 1.1.0, 20.12.2026; аудит практики № 31, п. 2 інструкції проєкту): файл для публічного сайту збирається лише
+з шару CELLAR. Перед збиранням перевіряються схема (дозволені таблиці й колонки шару; таблиці й поля IUROPA, зокрема
+перенесені у звичайну таблицю, — відмова), рядки (текст чи запис походження IUROPA — відмова), meta.json (ознаки
+повного індексу — відмова) і SHA-256 вхідного .gz за meta.json. --perevirka-teky перевіряє, що в теці випуску лише
+дозволені файли (крок публікації бере лише їх).
 Автор: В'ячеслав Плескач
 """
+import hashlib
 import argparse
 import datetime as dt
 import gzip
@@ -25,7 +32,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.0.0'
+VERSIIA = '1.1.0'
 NAZVA = 'judex-cj.json.gz'
 REZ_Z_ROKU = '2020'   # резолютивна частина — для рішень з цього року (основний файл вкладки)
 DERZHAVY = {
@@ -50,6 +57,62 @@ def vidkryty(shliakh):
     return tmp, True
 
 
+# Дозволена схема шару CELLAR (cellar/zbir.py, схеми 2–4): усе інше — не з CELLAR, у публічний файл не береться
+TABLYTSI = {'rishennia', 'haluzi', 'posylannia', 'rishennia_fts', 'sqlite_sequence', 'sqlite_stat1'}
+KOLONKY_RISHENNIA = {'celex', 'ecli', 'sprava', 'sud', 'data', 'sklad', 'provadzhennia', 'dopovidach', 'gen_advokat',
+                     'derzhava', 'mova_provadzhennia', 'rubryky', 'nazva', 'storony', 'kliuchovi_slova', 'nazva_mova',
+                     'tekst_mova', 'tekst_format', 'tekst_stan', 'vytiah', 'k_punktiv', 'rezoliutyvna', 'zmineno', 'vyd',
+                     'spravy', 'dovidnyk', 'predmet', 'haluzi', 'znachennia_ua', 'rozbir', 'propusky', 'zbereheno'}
+KOLONKY_POSYLANNIA = {'z', 'na'}
+OZNAKY_META = ('iuropa_rishen', 'iuropa_onovleno', 'iuropa_ostannia_data', 'zshyto', 'teksty_iuropa', 'lyshe_iuropa',
+               'shar_cellar_zibrano')
+DOZVOLENI_FAILY = {'cellar-meta.sqlite.gz', 'cellar-punkty-C.sqlite.gz', 'cellar-punkty-T.sqlite.gz', 'perelik.jsonl.gz',
+                   'meta.json', 'zvirka-eurlex.json', NAZVA}
+
+
+def pereviryty_pokhodzhennia(c, m):
+    """Відмова (SystemExit), якщо база чи meta.json мають ознаки даних IUROPA або чужі таблиці й колонки."""
+    vady = []
+    tabl = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    zaivi = sorted(t for t in tabl - TABLYTSI if not t.startswith('rishennia_fts_'))
+    if zaivi:
+        vady.append(f"таблиці поза схемою CELLAR: {', '.join(zaivi)}")
+    kol = {r[1] for r in c.execute('PRAGMA table_info(rishennia)')}
+    if kol - KOLONKY_RISHENNIA:
+        vady.append(f"колонки rishennia поза схемою CELLAR: {', '.join(sorted(kol - KOLONKY_RISHENNIA))}")
+    kol_p = {r[1] for r in c.execute('PRAGMA table_info(posylannia)')}
+    if kol_p - KOLONKY_POSYLANNIA:
+        vady.append(f"колонки posylannia поза схемою CELLAR: {', '.join(sorted(kol_p - KOLONKY_POSYLANNIA))}")
+    n = c.execute("SELECT count(*) FROM rishennia WHERE tekst_format = 'iuropa' OR celex LIKE '%(IU%'").fetchone()[0]
+    if n:
+        vady.append(f"рядків походження IUROPA: {n}")
+    oznaky = [k for k in OZNAKY_META if k in m] + (['dzherelo: IUROPA'] if 'IUROPA' in str(m.get('dzherelo', '')) else [])
+    if oznaky:
+        vady.append(f"meta.json повного індексу ({', '.join(oznaky)})")
+    if vady:
+        sys.exit('Відмова: дані для Judex беруться лише з шару CELLAR (п. 2 інструкції проєкту; дані IUROPA — лише в '
+                 'приватному cjeu-indeks). Знайдено: ' + '; '.join(vady))
+
+
+def pereviryty_khesh(gz, meta_json):
+    """SHA-256 вхідного .gz має збігатися з meta.json того самого випуску (інакше — підмінений чи чужий файл)."""
+    with open(meta_json, encoding='utf-8') as f:
+        m = json.load(f)
+    ochik = ((m.get('fajly') or {}).get(os.path.basename(gz)) or {}).get('sha256')
+    h = hashlib.sha256()
+    with open(gz, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    if not ochik or h.hexdigest() != ochik:
+        sys.exit(f'Відмова: SHA-256 файла {os.path.basename(gz)} не збігається з meta.json випуску '
+                 f'({"хешу в meta.json немає" if not ochik else "інший файл"}).')
+
+
+def zaivi_faily(teka):
+    """Файли теки випуску поза переліком дозволених (у реліз shar-cellar не публікуються)."""
+    return sorted(n for n in os.listdir(teka) if n not in DOZVOLENI_FAILY)
+
+
 def spysok(v):
     return [x for x in (v or '').split('|') if x]
 
@@ -68,6 +131,7 @@ def zibraty(meta_db, meta_json, poperedni=None):
         m = json.load(f)
     onovleno = (m.get('zibrano') or dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d'))[:10]
     c = sqlite3.connect(meta_db)
+    pereviryty_pokhodzhennia(c, m)
     vkhidni = dict(c.execute('SELECT na, COUNT(DISTINCT z) FROM posylannia GROUP BY na'))
     haluzi = [[k, n, z] for k, n, z in c.execute('SELECT kod, nazva, znachennia FROM haluzi ORDER BY znachennia, nazva')]
     rishennia, dz = [], set()
@@ -137,11 +201,21 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--teka', default='vydannia', help='тека з cellar-meta.sqlite(.gz) і meta.json; сюди ж пишеться результат')
     ap.add_argument('--poperedni', help='попередній judex-cj.json.gz (для дати додавання «a»)')
+    ap.add_argument('--perevirka-teky', action='store_true',
+                    help='лише перевірити, що в теці випуску немає файлів поза дозволеним переліком (код 1 — є)')
     a = ap.parse_args()
+    if a.perevirka_teky:
+        zaivi = zaivi_faily(a.teka)
+        if zaivi:
+            sys.exit(f"У теці {a.teka} файли поза дозволеним переліком (у реліз не публікуються): {', '.join(zaivi)}")
+        print(f'Тека {a.teka}: лише дозволені файли ({len(os.listdir(a.teka))})')
+        return
     dzh = next((os.path.join(a.teka, n) for n in ('cellar-meta.sqlite', 'cellar-meta.sqlite.gz')
                 if os.path.exists(os.path.join(a.teka, n))), None)
     if not dzh:
         sys.exit(f'У теці {a.teka} немає cellar-meta.sqlite(.gz)')
+    if dzh.endswith('.gz'):
+        pereviryty_khesh(dzh, os.path.join(a.teka, 'meta.json'))
     shliakh, tymch = vidkryty(dzh)
     try:
         d = zibraty(shliakh, os.path.join(a.teka, 'meta.json'), poperedni_a(a.poperedni))

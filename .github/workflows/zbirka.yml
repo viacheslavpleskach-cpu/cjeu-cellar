@@ -142,11 +142,20 @@ jobs:
           gh release download shar-cellar -p judex-cj.json.gz -D "$RUNNER_TEMP/poperedni" --clobber \
             || echo "попереднього judex-cj.json.gz немає — перший випуск, без дати додавання"
           python3 -I cellar/judex.py --teka vydannia --poperedni "$RUNNER_TEMP/poperedni/judex-cj.json.gz"
+      - name: Перевірка теки випуску (лише дозволені файли)
+        # Аудит практики № 31: у публічний реліз — лише файли шару CELLAR з переліку cellar/judex.py (DOZVOLENI_FAILY);
+        # сторонній файл (зокрема cjeu-*.sqlite.gz повного індексу) зупиняє публікацію.
+        run: python3 -I cellar/judex.py --teka vydannia --perevirka-teky
       - name: Реліз shar-cellar
         run: |
           gh release view shar-cellar >/dev/null 2>&1 || gh release create shar-cellar --latest \
             --title "Шар CELLAR" --notes "Індекс рішень Суду і Загального суду ЄС з відкритих даних CELLAR."
-          gh release upload shar-cellar vydannia/* --clobber
+          fajly=""
+          for f in cellar-meta.sqlite.gz cellar-punkty-C.sqlite.gz cellar-punkty-T.sqlite.gz perelik.jsonl.gz meta.json \
+                   zvirka-eurlex.json judex-cj.json.gz; do
+            [ -f "vydannia/$f" ] && fajly="$fajly vydannia/$f"
+          done
+          gh release upload shar-cellar $fajly --clobber
           N=$(python3 -c "import json; m=json.load(open('vydannia/meta.json')); print(m['rishen'], m['zibrano'])")
           gh release edit shar-cellar --notes "Індекс рішень Суду і Загального суду ЄС з відкритих даних CELLAR. Рішень і дата збірки: $N. Джерело: Бюро публікацій ЄС (CELLAR, EUR-Lex), © Європейський Союз; тексти рішень — Суд ЄС."
           echo "### Індекс опубліковано: $N" >> "$GITHUB_STEP_SUMMARY"

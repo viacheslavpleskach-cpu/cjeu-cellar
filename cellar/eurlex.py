@@ -308,7 +308,9 @@ def cmd_zvirka(a):
                 dochytano += len(nove)
         lyshe_e = sorted(usi - cellar)
         lyshe_c = sorted(cellar - usi)
-        rez['sudy'][sud] = {'roky': [rik_z, ostannii], 'eurlex_totalhits': total, 'eurlex_unikalnykh': len(usi), 'cellar': len(cellar),
+        # стан для клієнта (аудит № 29): збіг множин CELEX, розбіжність чи не перевірено (обірвано до кінця років)
+        stan = 'ne_perevireno' if obirvano else ('zbih' if not lyshe_e and not lyshe_c else 'rozbizhnist')
+        rez['sudy'][sud] = {'stan': stan, 'roky': [rik_z, ostannii], 'eurlex_totalhits': total, 'eurlex_unikalnykh': len(usi), 'cellar': len(cellar),
                             'povtoriv_u_vydachi': dubli, 'dochytano': dochytano, 'lyshe_eurlex': len(lyshe_e), 'lyshe_cellar': len(lyshe_c),
                             'pryklady_lyshe_eurlex': lyshe_e[:200], 'pryklady_lyshe_cellar': lyshe_c[:200]}
         print(f'{sud} ({rik_z}–{ostannii}): EUR-Lex {len(usi)} (totalhits {total}); CELLAR {len(cellar)}; '
@@ -320,7 +322,11 @@ def cmd_zvirka(a):
     json.dump(rez, open(a.vyhid, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if a.meta and os.path.exists(a.meta):
         m = json.load(open(a.meta, encoding='utf-8'))
-        m['zvirka_eurlex'] = {'chas': rez['chas'], 'roky': rez['roky'], 'vyklykiv': kl.vyklykiv,
+        stany = [d.get('stan') for d in rez['sudy'].values()]
+        zah = ('ne_perevireno' if obirvano or len(stany) < 2 else
+               'rozbizhnist' if 'rozbizhnist' in stany else 'zbih')
+        m['zvirka_eurlex'] = {'stan': zah, 'chas': rez['chas'], 'roky': rez['roky'], 'vyklykiv': kl.vyklykiv,
+                              'prymitka': f'звірено роки справ {rez["roky"][0]}–{rez["roky"][1]}; інші роки цією звіркою не перевірено',
                               **({'obirvano': obirvano} if obirvano else {}),
                               'maks_rozmir_storinky': rez['maks_rozmir_storinky'],
                               **{s: {k: v for k, v in d.items() if not k.startswith('pryklady')} for s, d in rez['sudy'].items()}}

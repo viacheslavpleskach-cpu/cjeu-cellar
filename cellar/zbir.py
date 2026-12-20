@@ -35,7 +35,9 @@ SPARQL = 'https://publications.europa.eu/webapi/rdf/sparql'
 CELEX_URL = 'https://publications.europa.eu/resource/celex/'
 UA = 'SDI-cjeu/1.0'
 INTERVAL = 0.5          # с між початками запитів (≤ 2 запити на секунду)
-SKHEMA = 3  # 3 — коди довідника практики, предметна галузь, галузі (haluzi.csv) і значення для України
+SKHEMA = 4  # 3 — коди довідника практики, предметна галузь, галузі (haluzi.csv) і значення для України;
+            # 4 (20.12.2026, аудит практики № 26, 29) — стан розбору нумерації (rozbir, propusky), повна резолютивна
+            # частина, повнота переліку й стан звірки з EUR-Lex у meta.json (povnota, zvirka_eurlex.stan)
 # Рішення: JUDG і JUDG_EXTRACT (рішення, опубліковані витягом; 196 рішень Загального суду станом на 14.12.2026)
 TYPY = ('<http://publications.europa.eu/resource/authority/resource-type/JUDG>',
         '<http://publications.europa.eu/resource/authority/resource-type/JUDG_EXTRACT>')
@@ -172,14 +174,17 @@ def _zapys(r):
 def cmd_perelik(a):
     rik_do = dt.date.today().year
     rik_z = a.z_roku or 1954
-    zapysy = {}
-    if a.z_roku and os.path.exists(a.vyhid):
+    zapysy, poperedni = {}, {}
+    if os.path.exists(a.vyhid):
         with gzip.open(a.vyhid, 'rt', encoding='utf-8') as f:
             for line in f:
                 z = json.loads(line)
-                if int(z['celex'][1:5]) < rik_z:
+                if a.z_roku and int(z['celex'][1:5]) < rik_z:
                     zapysy[z['celex']] = z
-        print(f'попередній перелік: {len(zapysy)} рішень до {rik_z} р. залишено без змін')
+                else:
+                    poperedni[z['celex']] = z
+        if a.z_roku:
+            print(f'попередній перелік: {len(zapysy)} рішень до {rik_z} р. залишено без змін')
     for rik in range(rik_z, rik_do + 1):
         k = {x['sud']: int(x['n']) for x in sparql(Q_COUNT % {'rik': rik, 'typy': VALUES_TYPY})}
         for sud in ('CJ', 'TJ'):
@@ -197,6 +202,11 @@ def cmd_perelik(a):
             for r in rows:
                 zapysy[r['celex']] = _zapys(r)
             print(f'{rik} {sud}: {n}', flush=True)
+    zbereheno = zberehty_znykli(zapysy, poperedni)
+    if zbereheno:
+        print(f'УВАГА: {sum(zbereheno.values())} рішень попереднього переліку цього разу не повернуто SPARQL '
+              f'(групи: {", ".join(f"{k} — {v}" for k, v in sorted(zbereheno.items()))}); записи збережено з позначкою '
+              '«zbereheno», індекс позначить перелік неповним', flush=True)
     dodaty_katehorii(zapysy)
     os.makedirs(os.path.dirname(os.path.abspath(a.vyhid)), exist_ok=True)
     tmp = a.vyhid + '.tmp'
@@ -205,6 +215,24 @@ def cmd_perelik(a):
             f.write(json.dumps(zapysy[c], ensure_ascii=False) + '\n')
     os.replace(tmp, a.vyhid)
     print(f'перелік: {len(zapysy)} рішень → {a.vyhid}')
+
+
+def zberehty_znykli(zapysy, poperedni):
+    """Рішення попереднього переліку, яких цього разу SPARQL не повернув (у т. ч. ціла група рік × суд, якої немає
+    в COUNT), не зникають: запис зберігається з позначкою zbereheno (дата першого зникнення) — індекс рахує їх і
+    позначає перелік неповним (аудит практики № 29, 20.12.2026). Повернуті записи позначку втрачають самі (новий запис).
+    Повертає {«рік суд»: кількість збережених}."""
+    sohodni = dt.date.today().isoformat()
+    hrupy = {}
+    for c, z in poperedni.items():
+        if c in zapysy:
+            continue
+        z = dict(z)
+        z['zbereheno'] = z.get('zbereheno') or sohodni
+        zapysy[c] = z
+        k = f'{c[1:5]} {c[5:7]}'
+        hrupy[k] = hrupy.get(k, 0) + 1
+    return hrupy
 
 
 def dodaty_katehorii(zapysy):
@@ -355,6 +383,13 @@ def potribno(z, zh):
     if j['stan'] == 'pomylka':
         return j.get('sproba') != dt.date.today().isoformat()  # помилка сервера — знову в наступному запуску
     ye_eng = bool(z['formaty_en'])
+    # документ змінено в CELLAR після завантаження (lastModificationDate) — текст отримати знову (аудит № 29)
+    if j['stan'] in ('ok', 'reziume') and z.get('zmineno'):
+        if j.get('zmineno'):          # версія, з якою звірено текст
+            if z['zmineno'][:19] > j['zmineno'][:19]:
+                return True
+        elif j.get('sproba') and z['zmineno'][:10] > j['sproba'][:10]:   # старі записи журналу — за днем спроби
+            return True
     if j['stan'] == 'ok' and (j['mova'] == 'eng' or not ye_eng):
         return False
     if j.get('plan', 1) < PLAN_VERSIIA:
@@ -440,6 +475,8 @@ def _teksty_tsykl(a, cherha, zh, kinets, sohodni, zmineni_koshyky, zberehty):
         zapys = dict(stare or {})
         zapys['sproba'] = sohodni
         zapys['plan'] = PLAN_VERSIIA
+        if z.get('zmineno') and (kraschyi or not pomylka):
+            zapys['zmineno'] = z['zmineno']  # версія CELLAR, з якою звірено текст (повторне отримання — № 29)
         if kraschyi and (kraschyi[3]['punkty'] or not (stare and stare['stan'] == 'ok')):
             dani, mova, ext, r = kraschyi
             k = koshyk(c)
@@ -512,6 +549,15 @@ def _nazva(z):
     return nazva, storony, kl, 'eng' if z['nazva_en'] else ('fra' if z['nazva_fr'] else '')
 
 
+def stan_rozboru(r, vyd):
+    """Стан розбору нумерації для індексу: документ, опублікований витягом (JUDG_EXTRACT), — витяг (і з пропуском без
+    «…», і з номерами підряд); інакше — як у punkty.rozbyty (ok, vytiah, propusk, povtor, nema)."""
+    rozbir = r.get('rozbir') or ('nema' if not r.get('punkty') else 'ok')
+    if rozbir in ('ok', 'propusk') and 'JUDG_EXTRACT' in (vyd or []):
+        return 'vytiah'   # опубліковано витягом за метаданими (9 з 166 таких мають номери підряд — теж витяг)
+    return rozbir
+
+
 def _rozibraty(args):
     c, shliakh = args
     with gzip.open(shliakh, 'rb') as g:
@@ -533,7 +579,7 @@ def cmd_indeks(a):
       provadzhennia TEXT, dopovidach TEXT, gen_advokat TEXT, derzhava TEXT, mova_provadzhennia TEXT, rubryky TEXT,
       nazva TEXT, storony TEXT, kliuchovi_slova TEXT, nazva_mova TEXT, tekst_mova TEXT, tekst_format TEXT,
       tekst_stan TEXT, vytiah INTEGER, k_punktiv INTEGER, rezoliutyvna TEXT, zmineno TEXT, vyd TEXT, spravy TEXT,
-      dovidnyk TEXT, predmet TEXT, haluzi TEXT, znachennia_ua TEXT);
+      dovidnyk TEXT, predmet TEXT, haluzi TEXT, znachennia_ua TEXT, rozbir TEXT, propusky TEXT, zbereheno TEXT);
     CREATE TABLE haluzi(kod TEXT PRIMARY KEY, nazva TEXT, znachennia INTEGER, rozdily TEXT, klaster TEXT, prymitka TEXT);
     CREATE TABLE posylannia(z TEXT, na TEXT);
     CREATE VIRTUAL TABLE rishennia_fts USING fts5(celex UNINDEXED, nazva, storony, kliuchovi_slova, rubryky,
@@ -557,7 +603,8 @@ def cmd_indeks(a):
             if i % 2000 == 0:
                 print(f'  розбито {i}/{len(zavdannia)}', flush=True)
     stat = {'rishen': 0, 'za_sudom': {}, 'tekst_stan': {}, 'tekst_mova': {}, 'tekst_format': {}, 'punktiv': 0,
-            'vytiahiv': 0, 'posylan': 0, 'nema_z_variantom': 0, 'haluzi': {}, 'znachennia_ua': {}, 'bez_haluzi': 0}
+            'vytiahiv': 0, 'posylan': 0, 'nema_z_variantom': 0, 'haluzi': {}, 'znachennia_ua': {}, 'bez_haluzi': 0,
+            'rozbir': {}, 'zbereheno_z_poperednoho': 0}
     haluzi = chytaty_haluzi()
     meta.executemany('INSERT INTO haluzi VALUES (?,?,?,?,?,?)', [(h['kod'], h['nazva'], int(h['znachennia']), h['rozdily'],
                                                                  h['klaster'], h['prymitka']) for h in haluzi])
@@ -568,7 +615,9 @@ def cmd_indeks(a):
     for z in perelik:
         c = z['celex']
         j = zh.get(c, {})
-        r = rozbyto.get(c, {'format': '', 'punkty': [], 'rezoliutyvna': '', 'vytiah': False})
+        r = rozbyto.get(c, {'format': '', 'punkty': [], 'rezoliutyvna': '', 'vytiah': False, 'rozbir': 'nema',
+                            'propusky': []})
+        rozbir = stan_rozboru(r, z.get('vyd') or [])
         nazva, storony, kl, nm = _nazva(z)
         stan = j.get('stan') or ('nema' if not plan(z) else 'ne_zavantazheno')
         if stan == 'ok' and not r['punkty']:
@@ -581,13 +630,16 @@ def cmd_indeks(a):
         for x in (zn.strip('|').split('|') if zn else ['—']):
             dodaty(stat['znachennia_ua'], x)
         stat['bez_haluzi'] += not hk
-        meta.execute('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
+        meta.execute('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
             c, z['ecli'], sprava(c), SUDY.get(sud, sud), z['data'], '|'.join(z['sklad']), '|'.join(z['provadzhennia']),
             '|'.join(z['dopovidach']), '|'.join(z['gen_advokat']), '|'.join(z['derzhava']),
             '|'.join(z['mova_provadzhennia']), '|'.join(z['rubryky']), nazva, storony, kl, nm, j.get('mova', ''),
-            r['format'], stan, int(r['vytiah']), len(r['punkty']), r['rezoliutyvna'], z['zmineno'],
+            r['format'], stan, int(rozbir == 'vytiah'), len(r['punkty']), r['rezoliutyvna'], z['zmineno'],
             '|'.join(z.get('vyd') or ['JUDG']), spravy_z_nazvy(z['nazva_en'] or z['nazva_fr'], c),
-            '|'.join(z.get('dovidnyk', [])), '|'.join(z.get('predmet', [])), ('|' + '|'.join(hk) + '|') if hk else '', zn))
+            '|'.join(z.get('dovidnyk', [])), '|'.join(z.get('predmet', [])), ('|' + '|'.join(hk) + '|') if hk else '', zn,
+            rozbir, ','.join(map(str, r.get('propusky') or [])), z.get('zbereheno', '')))
+        dodaty(stat['rozbir'], rozbir)
+        stat['zbereheno_z_poperednoho'] += bool(z.get('zbereheno'))
         meta.execute('INSERT INTO rishennia_fts VALUES (?,?,?,?,?)', (c, nazva, storony, kl, ' | '.join(z['rubryky'])))
         for na in z['tsytuie']:
             meta.execute('INSERT INTO posylannia VALUES (?,?)', (c, na))
@@ -596,7 +648,7 @@ def cmd_indeks(a):
         db.executemany('INSERT INTO punkty VALUES (?,?,?,?)', [(c, p['n'], p['rozdil'], p['tekst']) for p in r['punkty']])
         stat['rishen'] += 1
         stat['punktiv'] += len(r['punkty'])
-        stat['vytiahiv'] += int(r['vytiah'])
+        stat['vytiahiv'] += int(rozbir == 'vytiah')
         dodaty(stat['za_sudom'], SUDY.get(sud, sud))
         dodaty(stat['tekst_stan'], stan)
         if stan == 'nema' and plan(z):
@@ -626,9 +678,15 @@ def cmd_indeks(a):
         fajly[os.path.basename(gz)] = {'bait': os.path.getsize(gz), 'bait_rozpakovano': os.path.getsize(p), 'sha256': h}
         os.remove(p)
     shutil.copy(a.perelik, os.path.join(a.vyhid, 'perelik.jsonl.gz'))
+    zbereheno = stat.pop('zbereheno_z_poperednoho')
     m = {'dzherelo': DZHERELO, 'zminy': 'тексти розбито на пункти, пробіли нормалізовано; зміст не змінено',
          'skhema': SKHEMA, 'zibrano': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-         'ostannia_data_rishennia': max((z['data'] for z in perelik), default=''), **stat, 'fajly': fajly}
+         'ostannia_data_rishennia': max((z['data'] for z in perelik), default=''), **stat,
+         # повнота переліку: рішення, яких SPARQL цього разу не повернув, збережено з попереднього переліку (№ 29)
+         'povnota': {'perelik': {'povne': not zbereheno, 'zbereheno_z_poperednoho': zbereheno}},
+         # стан звірки з EUR-Lex; крок «Звірка з EUR-Lex» перезаписує його (cellar/eurlex.py zvirka)
+         'zvirka_eurlex': {'stan': 'ne_perevireno', 'prychyna': 'звірку не запускали (немає секретів EUR-Lex чи збій кроку)'},
+         'fajly': fajly}
     json.dump(m, open(os.path.join(a.vyhid, 'meta.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(json.dumps({k: v for k, v in m.items() if k != 'fajly'}, ensure_ascii=False))
 

@@ -15,6 +15,18 @@ posylannia, kody, zhyvo, eurlex; реєстр .xlsx / .tsv.
 змісту) і значення для України — фільтри --haluz, --znachennia, команда haluzi, рядки в kartka й колонки реєстру.
 Версія 1.3.1 (18.12.2026): meta.json релізу перевіряється не рідше ніж раз на 10 хв (було — раз на 6 год), тож індекс,
 перезібраний того самого дня, підхоплюється одразу; межа — змінна CJEU_PEREVIRKA_KHV (хвилини, 0 — щоразу).
+Версія 1.5.0 (20.12.2026, аудит «Судова практика у документах ВРП», етап 4):
+  № 26 — стан розбору нумерації (пропуск номерів без «…», повтор) у kartka, tekst і реєстрі; резолютивна частина повністю;
+  № 28 — спосіб зшивки з IUROPA (ECLI / CELEX / номер справи), кількість записів IUROPA на CELEX і розбіжність
+         судді-доповідача — у kartka, консолі й обох реєстрах (колонки zviazok_iuropa, konflikt);
+  № 29 — повнота переліку й стан звірки з EUR-Lex у підписі й indeks;
+  № 31 — колонка dani (CELLAR чи CELLAR + IUROPA) і джерело повного індексу в реєстрі;
+  № 32 — SHA-256 обов'язковий для кожного файла релізу; локальний файл перевіряється на зміну; новий комплект
+         активується лише після перевірки всіх завантажених частин (інакше — попередній);
+  № 33 — один клієнт на домен (zhyvo): пауза перед кожним запитом, включно з файлами після HTTP 300, обмежені повтори
+         на 429/5xx (Retry-After), зупинка на блокуванні, кеш на 24 год;
+  № 34 — нуль збігів у тексті пунктів: окремо «текстів у вибірці немає» і «тексти є, збігів немає» та кількості за
+         ширшими варіантами запиту.
 
 Індекс (SQLite + FTS5) збирає публічний репозиторій viacheslavpleskach-cpu/cjeu-cellar (процес «Збірка шару
 CELLAR») і публікує в релізі «shar-cellar»; скрипт сам завантажує його в ~/.cache/cjeu (CJEU_CACHE) і далі працює
@@ -68,7 +80,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSIIA = "1.4.0"
+VERSIIA = "1.5.0"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -128,6 +140,19 @@ VYD_CELEX = {"CJ": "рішення Суду", "TJ": "рішення Загаль
 DZHERELO = ("Джерело: Бюро публікацій Європейського Союзу (CELLAR, EUR-Lex), © Європейський Союз; тексти рішень — "
             "Суд Європейського Союзу. Неофіційна копія (тексти розбито на пункти, зміст не змінено); "
             "автентичні тексти — EUR-Lex.")
+
+
+DZHERELO_POVNYI = ("Джерела: Бюро публікацій Європейського Союзу (CELLAR, EUR-Lex), © Європейський Союз; IUROPA CJEU "
+                   "Database (iuropa.org), CC BY-NC-SA 4.0 — лише некомерційне використання; дані IUROPA не переносити "
+                   "в публічні репозиторії, на Judex чи в sdi-tools. Неофіційна копія; автентичні тексти — EUR-Lex.")
+DANI_POVNYI = "CELLAR + IUROPA (CC BY-NC-SA 4.0; не для публічних виходів)"
+
+
+def dzherelo(m=None):
+    """Рядок джерела для виводу: у повному індексі — з даними IUROPA та їхньою ліцензією (аудит № 31)."""
+    if REZHYM == "povnyi" or (m or {}).get("iuropa_rishen"):
+        return DZHERELO_POVNYI
+    return DZHERELO
 
 
 def log(*a):
@@ -208,30 +233,85 @@ def vidkryty_aktyv(nazva, kintsevyi):
         shutil.copyfileobj(r, f, 1 << 20)
 
 
-def zavantazhyty_gz(nazva, ochikuvanyi_sha, kintsevyi):
-    """Завантажує <nazva>.gz із релізу, перевіряє SHA-256 і розпаковує в kintsevyi."""
-    gz = kintsevyi + ".gz.tmp"
+class KomplektNeAktyvovano(Exception):
+    """Новий комплект файлів релізу не перевірено — не активується (лишається попередній)."""
+
+
+def sha_failu(p):
     h = hashlib.sha256()
-    vidkryty_aktyv(f"{nazva}.gz", gz)
-    with open(gz, "rb") as f:
+    with open(p, "rb") as f:
         for b in iter(lambda: f.read(1 << 20), b""):
             h.update(b)
-    if ochikuvanyi_sha and h.hexdigest() != ochikuvanyi_sha:
-        os.remove(gz)
-        raise SystemExit(f"Файл {nazva}.gz пошкоджено під час завантаження (SHA-256 не збігається) — повторіть пізніше.")
-    with gzip.open(gz, "rb") as fi, open(kintsevyi + ".tmp", "wb") as fo:
-        shutil.copyfileobj(fi, fo, 1 << 20)
-    os.replace(kintsevyi + ".tmp", kintsevyi)
-    os.remove(gz)
+    return h.hexdigest()
+
+
+def vidbytok(p):
+    st = os.stat(p)
+    return [st.st_size, st.st_mtime_ns]
+
+
+def zavantazhyty_gz(nazva, ochikuvanyi_sha, kintsevyi):
+    """Завантажує <nazva>.gz із релізу, перевіряє SHA-256 і розпаковує в kintsevyi (тимчасовий файл комплекту —
+    активує onovyty). Без очікуваного SHA-256 файл не береться (аудит № 32: раніше перевірка тоді пропускалася)."""
+    if not ochikuvanyi_sha:
+        raise KomplektNeAktyvovano(f"у meta.json релізу немає SHA-256 для {nazva}.gz")
+    gz = kintsevyi + ".gz.tmp"
+    try:
+        vidkryty_aktyv(f"{nazva}.gz", gz)
+        if sha_failu(gz) != ochikuvanyi_sha:
+            raise KomplektNeAktyvovano(f"файл {nazva}.gz пошкоджено під час завантаження (SHA-256 не збігається)")
+        with gzip.open(gz, "rb") as fi, open(kintsevyi + ".tmp", "wb") as fo:
+            shutil.copyfileobj(fi, fo, 1 << 20)
+        os.replace(kintsevyi + ".tmp", kintsevyi)
+    finally:
+        for x in (gz, kintsevyi + ".tmp"):
+            if os.path.exists(x):
+                os.remove(x)
 
 
 def lok_stan():
-    p = os.path.join(KESH, "lokalni.json")  # SHA-256 файлів, що справді лежать у кеші
-    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    """Стан файлів, що справді лежать у кеші: {файл.gz: {sha256_gz, sha256 (розпакованого), vidbytok}};
+    до 1.5.0 — лише рядок SHA-256 .gz."""
+    p = os.path.join(KESH, "lokalni.json")
+    try:
+        return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    except ValueError:
+        return {}
 
 
 def zapysaty_stan(st):
-    json.dump(st, open(os.path.join(KESH, "lokalni.json"), "w", encoding="utf-8"), indent=1)
+    tmp = os.path.join(KESH, "lokalni.json.tmp")
+    json.dump(st, open(tmp, "w", encoding="utf-8"), indent=1)
+    os.replace(tmp, os.path.join(KESH, "lokalni.json"))
+
+
+def sha_relizu(m, k):
+    return ((m or {}).get("fajly", {}).get(FAILY[k] + ".gz") or {}).get("sha256")
+
+
+def lok_tsilyi(k, ochikuvanyi_gz=None):
+    """Локальний файл k (meta, C, T) цілий і належить комплекту з ochikuvanyi_gz: SHA-256 розпакованого файла збігається
+    із записаним під час завантаження (перераховується, коли змінилися розмір чи час зміни). Аудит № 32."""
+    p, n = shliakh(k), FAILY[k] + ".gz"
+    if not os.path.exists(p):
+        return False
+    st = lok_stan()
+    z = st.get(n)
+    if isinstance(z, str):  # стан до 1.5.0: файл уже перевірено за SHA .gz під час завантаження — запам'ятати відбиток
+        z = st[n] = {"sha256_gz": z, "sha256": sha_failu(p), "vidbytok": vidbytok(p)}
+        zapysaty_stan(st)
+    if not isinstance(z, dict) or not z.get("sha256"):
+        return False
+    if ochikuvanyi_gz and z.get("sha256_gz") != ochikuvanyi_gz:
+        return False
+    if z.get("vidbytok") == vidbytok(p):
+        return True
+    if sha_failu(p) != z["sha256"]:
+        log(f"Локальний файл {FAILY[k]} змінено після завантаження (SHA-256 інший) — буде завантажено знову.")
+        return False
+    z["vidbytok"] = vidbytok(p)
+    zapysaty_stan(st)
+    return True
 
 
 def mezha_perevirky():
@@ -250,13 +330,13 @@ def onovyty(prymusovo=False, punkty=(), tykho=False):
     perev = os.path.join(KESH, ".perevireno")
     m = lok_meta()
     svizhe = m and os.path.exists(perev) and time.time() - os.path.getmtime(perev) < mezha_perevirky()
-    if prymusovo or not svizhe or not os.path.exists(shliakh("meta")):
+    m_novyi = None
+    if prymusovo or not svizhe or not os.path.exists(shliakh("meta")) or not lok_tsilyi("meta", sha_relizu(m, "meta")):
         try:
             tmp = os.path.join(KESH, "meta.json.tmp")
             vidkryty_aktyv("meta.json", tmp)
-            m = json.load(open(tmp, encoding="utf-8"))
+            m_novyi = json.load(open(tmp, encoding="utf-8"))
             os.remove(tmp)
-            json.dump(m, open(os.path.join(KESH, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             open(perev, "w").close()
         except Exception as e:  # noqa: BLE001
             if REZHYM == "povnyi" and (not os.path.exists(shliakh("meta")) or not m) and \
@@ -271,24 +351,51 @@ def onovyty(prymusovo=False, punkty=(), tykho=False):
                                  "дію (завантаження релізу shar-cellar з github.com) і причину; обхідних шляхів не шукати.")
             if not tykho:
                 log(f"Реліз індексу недоступний ({e}); працюю з локальним індексом.")
+    return aktyvuvaty(m_novyi or m, m if m_novyi else None, punkty, tykho)
+
+
+def aktyvuvaty(m, m_staryi, punkty, tykho=False):
+    """Завантажує частини комплекту m, яких бракує чи які змінено, і лише коли всі перевірено — заміняє файли й
+    meta.json (аудит № 32: раніше meta.json релізу записувався до завантаження файлів, а пошкоджений чи
+    незавантажений файл лишав змішаний комплект). За збою — попередній комплект, якщо він цілий."""
+    novi = {}
+    try:
+        bez_khesha = [FAILY[k] + ".gz" for k in ["meta", *punkty] if not sha_relizu(m, k)]
+        if bez_khesha:
+            raise KomplektNeAktyvovano(f"у meta.json релізу немає SHA-256 для {', '.join(bez_khesha)}")
+        potreba = [k for k in ["meta", *punkty] if not lok_tsilyi(k, sha_relizu(m, k))]
+        for k in potreba:
+            info = m.get("fajly", {}).get(FAILY[k] + ".gz") or {}
+            log(f"Завантажую {FAILY[k]} від {m.get('zibrano', '?')[:10]} ({info.get('bait', 0) / 1e6:.0f} МБ; одноразово)…")
+            novi[k] = shliakh(k) + ".novyi"
+            zavantazhyty_gz(FAILY[k], info.get("sha256"), novi[k])
+    except (KomplektNeAktyvovano, RuntimeError, OSError, urllib.error.URLError, ValueError) as e:
+        for x in novi.values():
+            if os.path.exists(x):
+                os.remove(x)
+        stari_tsili = m_staryi and all(lok_tsilyi(k, sha_relizu(m_staryi, k)) for k in ["meta", *punkty])
+        if stari_tsili:
+            log(f"Новий комплект індексу від {m.get('zibrano', '?')[:10]} не активовано ({e}); працюю з попереднім "
+                    f"від {m_staryi.get('zibrano', '?')[:10]}.")
+            return m_staryi
+        raise SystemExit(f"Індекс не завантажено: {e}. Назвіть користувачу дію (завантаження релізу) і причину; "
+                         "обхідних шляхів не шукати.")
     st = lok_stan()
-    for k in ["meta", *punkty]:
-        n = FAILY[k] + ".gz"
-        info = m.get("fajly", {}).get(n, {})
-        if os.path.exists(shliakh(k)) and st.get(n) == info.get("sha256") and not (prymusovo and k == "meta"):
-            continue
-        log(f"Завантажую {FAILY[k]} від {m.get('zibrano', '?')[:10]} ({info.get('bait', 0) / 1e6:.0f} МБ; одноразово)…")
-        zavantazhyty_gz(FAILY[k], info.get("sha256"), shliakh(k))
-        st[n] = info.get("sha256")
-        zapysaty_stan(st)
+    for k, tmp in novi.items():
+        os.replace(tmp, shliakh(k))
+        st[FAILY[k] + ".gz"] = {"sha256_gz": sha_relizu(m, k), "sha256": sha_failu(shliakh(k)),
+                                "vidbytok": vidbytok(shliakh(k))}
+    zapysaty_stan(st)
+    tmp = os.path.join(KESH, "meta.json.tmp")
+    json.dump(m, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(KESH, "meta.json"))
     return m
 
 
 def potribni_punkty(sudy):
-    """Гарантує локальні тексти пунктів для судів sudy, актуальні щодо meta.json релізу."""
-    m, st = lok_meta() or {}, lok_stan()
-    zastari = [s for s in sudy if not os.path.exists(shliakh(s)) or
-               st.get(FAILY[s] + ".gz") != m.get("fajly", {}).get(FAILY[s] + ".gz", {}).get("sha256")]
+    """Гарантує локальні тексти пунктів для судів sudy, актуальні щодо meta.json релізу й не змінені локально."""
+    m = lok_meta() or {}
+    zastari = [s for s in sudy if not lok_tsilyi(s, sha_relizu(m, s))]
     if zastari:
         onovyty(punkty=tuple(zastari))
 
@@ -309,7 +416,26 @@ def pidpys(m):
         s = f"Індекс шару CELLAR від {m.get('zibrano', '?')[:10]} (останнє рішення — {data_ua(m.get('ostannia_data_rishennia', ''))})"
     if v is not None and v > 10:
         s += f"; УВАГА: індекс старший за 10 днів ({v} дн.) — найсвіжіших рішень може не бути (zhyvo)"
+    s += povnota_tekst(m)
     return s
+
+
+def povnota_tekst(m):
+    """Застереження про повноту (аудит № 29): перелік зі збереженими записами попереднього й стан звірки з EUR-Lex."""
+    dod = []
+    pr = ((m or {}).get("povnota") or {}).get("perelik") or {}
+    if pr and not pr.get("povne", True):
+        dod.append(f"перелік неповний — {pr.get('zbereheno_z_poperednoho', '?')} рішень цього разу не повернув SPARQL "
+                   "(збережено з попереднього переліку)")
+    z = (m or {}).get("zvirka_eurlex")
+    if isinstance(z, dict) and z.get("stan") == "ne_perevireno":
+        dod.append("повноту за EUR-Lex не перевірено" + (f" ({z['prychyna']})" if z.get("prychyna") else ""))
+    elif isinstance(z, dict) and z.get("obirvano"):
+        dod.append(f"звірку з EUR-Lex обірвано ({z['obirvano']})")
+    elif isinstance(z, dict) and any(isinstance(d, dict) and (d.get("lyshe_eurlex") or d.get("lyshe_cellar"))
+                                     for d in z.values()):
+        dod.append("звірка з EUR-Lex: є розбіжності (indeks)")
+    return ("; УВАГА: " + "; ".join(dod)) if dod else ""
 
 
 def perevirka_haluzei(con, a):
@@ -423,6 +549,12 @@ def stan_tekstu(r):
         s += "; текст — IUROPA)" if "tekst_dzherelo" in r.keys() and r["tekst_dzherelo"] == "iuropa" else ")"
     if r["vytiah"]:
         s += "; опубліковано витягом — частину пунктів пропущено"
+    rozbir = r["rozbir"] if "rozbir" in r.keys() else ""
+    if rozbir == "propusk":
+        s += (f"; УВАГА: у нумерації пропущено пп. {r['propusky'] or '?'} (не витяг) — межі сусідніх пунктів не "
+              "підтверджено, перед цитуванням звірити з EUR-Lex")
+    elif rozbir == "povtor":
+        s += "; УВАГА: номер пункту повторюється — межі пунктів звірити з EUR-Lex перед цитуванням"
     return s
 
 
@@ -611,12 +743,42 @@ def riadok(r, punkty=None, fragment=""):
             "dopovidach": r["dopovidach"], "gen_advokat": r["gen_advokat"], "storony": r["storony"],
             "kliuchovi_slova": r["kliuchovi_slova"], "rubryky": r["rubryky"].replace("|", "; "),
             "tekst": stan_tekstu(r), "punkty": ", ".join(str(n) for n in (punkty or [])), "fragment": fragment,
-            "url": url_rishennia(r), "haluzi": haluzi_ua(r), "znachennia_ua": znachennia_ua(r)}
+            "url": url_rishennia(r), "haluzi": haluzi_ua(r), "znachennia_ua": znachennia_ua(r),
+            "dani": DANI_POVNYI if REZHYM == "povnyi" else "CELLAR", "zviazok_iuropa": "", "konflikt": ""}
+
+
+PRYCHYNY_IU = {"propusk": "пропуск номерів пунктів без позначки витягу", "povtor": "номер пункту повторюється",
+               "bez_kintsia": "кінця пунктів (резолютивної частини) не знайдено",
+               "korotshyi": "англійський текст IUROPA коротший за французький CELLAR"}
+
+
+def ye_tablytsia_meta(con, nazva):
+    return con.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (nazva,)).fetchone() is not None
+
+
+ZVIAZOK = {"ecli": "ECLI", "celex": "CELEX (ECLI не збігся)", "sprava": "номер справи й дата (ECLI не збігся)"}
+
+
+def iuropa_poznachky(con, celex, dopovidach_cellar=""):
+    """(спосіб зшивки з IUROPA, конфлікт) для рядка повного індексу (аудит № 28): зшито не за ECLI, кілька записів
+    IUROPA на один CELEX, різний суддя-доповідач — щоб коротка видача й реєстри не губили застереження картки."""
+    i = con.execute("SELECT * FROM iuropa WHERE celex = ?", (celex,)).fetchone()
+    if not i:
+        return "немає в IUROPA (лише CELLAR)", ""
+    z = ZVIAZOK.get(i["kliuch"], i["kliuch"] or "")
+    if "kandydativ" in i.keys() and (i["kandydativ"] or 1) > 1:
+        z += f"; записів IUROPA на цей CELEX: {i['kandydativ']} — узято один"
+    k = ""
+    if "dopovidach_rozbizhnist" in i.keys() and i["dopovidach_rozbizhnist"]:
+        k = (f"суддя-доповідач CELLAR / IUROPA різний: {dopovidach_cellar or '—'} / {i['dopovidach'] or '—'} — "
+             "звірити за шапкою рішення перед цитуванням")
+    return z, k
 
 
 KOLONKY = ["sprava", "data", "sud", "sklad", "provadzhennia", "rezultat", "haluzi", "znachennia_ua", "derzhava", "storony",
            "kliuchovi_slova",
-           "rubryky", "dopovidach", "gen_advokat", "punkty", "fragment", "tekst", "tsytuiut", "ecli", "celex", "url"]
+           "rubryky", "dopovidach", "gen_advokat", "punkty", "fragment", "tekst", "tsytuiut", "ecli", "celex", "url",
+           "konflikt", "zviazok_iuropa", "dani"]
 
 
 def vyvesty(riadky, shliakh_f, m):
@@ -642,12 +804,12 @@ def vyvesty(riadky, shliakh_f, m):
         shyryny = {"sprava": 13, "data": 11, "sud": 13, "sklad": 20, "provadzhennia": 26, "derzhava": 9, "storony": 45,
                    "kliuchovi_slova": 80, "rubryky": 40, "rezultat": 40, "haluzi": 40,
                    "znachennia_ua": 30, "punkty": 16, "fragment": 70, "tekst": 30, "ecli": 22,
-                   "celex": 15, "url": 30}
+                   "celex": 15, "url": 30, "konflikt": 50, "zviazok_iuropa": 30, "dani": 22}
         for jj, k in enumerate(KOLONKY, 1):
             ws.column_dimensions[openpyxl.utils.get_column_letter(jj)].width = shyryny.get(k, 16)
         ws.freeze_panes = "A2"
         dz = wb.create_sheet("Джерело")
-        dz.append([DZHERELO])
+        dz.append([dzherelo(m)])
         dz.append([pidpys(m)])
         wb.save(shliakh_f)
     else:
@@ -657,6 +819,9 @@ def vyvesty(riadky, shliakh_f, m):
             for r in riadky:
                 w.writerow({k: str(r.get(k, "")).replace("\n", " ").replace("\t", " ") for k in KOLONKY})
     log(f"Записано: {shliakh_f} ({len(riadky)} рядків)")
+    if REZHYM == "povnyi" or (m or {}).get("iuropa_rishen"):
+        log("Реєстр містить дані IUROPA (CC BY-NC-SA 4.0): лише некомерційне службове використання; не публікувати й не "
+            "переносити в публічні репозиторії, на Judex чи в sdi-tools (колонка dani).")
 
 
 def druk_riadka(d):
@@ -666,6 +831,8 @@ def druk_riadka(d):
     print(f"             {st}")
     if d.get("rezultat"):
         print(f"             результат: {d['rezultat']}")
+    if d.get("konflikt"):
+        print(f"             УВАГА: {d['konflikt']}")
     if d.get("haluzi"):
         print(f"             галузі: {d['haluzi']}")
     if "tsytuiut" in d:
@@ -691,10 +858,24 @@ def k_indeks(a):
           f"текст за пунктами — {m.get('tekst_stan', {}).get('ok', 0)}, лише резюме — {m.get('tekst_stan', {}).get('reziume', 0)}, "
           f"без тексту — {m.get('tekst_stan', {}).get('nema', 0)}; пунктів — {m.get('punktiv')}; посилань — {m.get('posylan')}")
     z = m.get("zvirka_eurlex") or {}
-    if z:
+    if z.get("stan") == "ne_perevireno" and not any(isinstance(d, dict) for d in z.values()):
+        print(f"Звірка з EUR-Lex: не перевірено ({z.get('prychyna', 'причину не записано')})")
+    elif z:
         print(f"Звірка з EUR-Lex ({str(z.get('chas', ''))[:10]}, роки {z.get('roky')}): " + "; ".join(
-            f"{s}: лише в EUR-Lex {d.get('lyshe_eurlex')}, лише в CELLAR {d.get('lyshe_cellar')}"
-            for s, d in z.items() if isinstance(d, dict)) + (f"; ОБІРВАНО: {z['obirvano']}" if z.get("obirvano") else ""))
+            f"{s}: {STAN_ZVIRKY.get(d.get('stan'), d.get('stan') or '')}{', ' if d.get('stan') else ''}"
+            f"лише в EUR-Lex {d.get('lyshe_eurlex')}, лише в CELLAR {d.get('lyshe_cellar')}"
+            for s, d in z.items() if isinstance(d, dict)) + (f"; ОБІРВАНО: {z['obirvano']}" if z.get("obirvano") else "")
+            + "; роки поза цим проміжком — не перевірено цією звіркою")
+    else:
+        print("Звірка з EUR-Lex: даних про звірку в meta.json немає — не перевірено")
+    pr = (m.get("povnota") or {}).get("perelik")
+    if pr:
+        print("Перелік: " + ("повний" if pr.get("povne") else
+                             f"НЕПОВНИЙ — {pr.get('zbereheno_z_poperednoho')} рішень не повернув SPARQL (збережено з попереднього)"))
+    if m.get("rozbir"):
+        rb = m["rozbir"]
+        print(f"Нумерація пунктів: підряд — {rb.get('ok', 0)}, витяг — {rb.get('vytiah', 0)}, пропуск номерів без «…» — "
+              f"{rb.get('propusk', 0)}, повтор номера — {rb.get('povtor', 0)} (у двох останніх межі пунктів звіряти з EUR-Lex)")
     for s in ("C", "T"):
         print(f"Тексти пунктів {'Суду' if s == 'C' else 'Загального суду'}: "
               f"{'є локально' if os.path.exists(shliakh(s)) else 'не завантажено (indeks --punkty ' + s + ')'}")
@@ -735,6 +916,8 @@ def poshuk(a, con, m):
                 raise SystemExit(f"Помилка запиту FTS5 у тексті пунктів: {e}. Синтаксис: \"фраза\", AND, OR, NOT, "
                                  "NEAR(слово1 слово2, 10), префікс*; дефіси й косі риски — у лапках.")
         spysok = list(grupy.values())
+        if not spysok:
+            diagnostyka_nulia(con, a.tekst, sudy, u, p)
         if a.sort == "data":
             spysok.sort(key=lambda g: g["r"]["data"], reverse=True)
         else:
@@ -756,11 +939,62 @@ def poshuk(a, con, m):
     if iu:
         for d in riadky:
             d["rezultat"] = rezultat_ua(con, d["celex"])
+            d["zviazok_iuropa"], d["konflikt"] = iuropa_poznachky(con, d["celex"], d["dopovidach"])
     if getattr(a, "sort", None) == "posylannia":
         for d in riadky:
             d["tsytuiut"] = con.execute("SELECT count(*) FROM posylannia WHERE na = ?", (d["celex"],)).fetchone()[0]
         riadky.sort(key=lambda d: (d["tsytuiut"], d["data"]), reverse=True)
     return riadky, poiasnennia
+
+
+STAN_ZVIRKY = {"zbih": "збіг", "rozbizhnist": "розбіжність", "ne_perevireno": "не перевірено"}
+
+
+SLUZHBOVI = {"the", "and", "for", "with", "from", "that", "this", "des", "les", "dans", "pour", "par", "une", "aux", "sur", "est"}
+
+
+def rozshyrennia(q):
+    """Ширші варіанти запиту FTS5 на випадок нуля (аудит № 34): слова фрази через AND; основи слів із *."""
+    slova = [w for w in re.findall(r"[^\W\d_]+", re.sub(r"\b(?:AND|OR|NOT|NEAR)\b", " ", q or ""))
+             if len(w) > 2 and w.lower() not in SLUZHBOVI]
+    if not slova:
+        return []
+    varianty = [("слова запиту через AND", " AND ".join(slova)),
+                ("основи слів із *", " AND ".join(w[:max(5, len(w) - 3)] + "*" if len(w) > 5 else w + "*" for w in slova))]
+    rez, bachyv = [], {q}
+    for opys, z in varianty:
+        if z not in bachyv:
+            bachyv.add(z)
+            rez.append((opys, z))
+    return rez
+
+
+def diagnostyka_nulia(con, zapyt, sudy, u, p):
+    """Нуль збігів у тексті пунктів: чи є у вибірці тексти взагалі і що дають ширші варіанти запиту (аудит № 34)."""
+    sud_u = "r.sud IN (" + ",".join("?" * len(sudy)) + ")"
+    sud_p = ["Суд" if x == "C" else "Загальний суд" for x in sudy]
+    sql = "SELECT r.tekst_stan, count(*) FROM rishennia r WHERE " + " AND ".join([sud_u, *u]) + " GROUP BY 1"
+    try:
+        stany = dict(con.execute(sql, sud_p + p).fetchall())
+    except sqlite3.OperationalError:
+        stany = {}
+    z_tekstom = stany.get("ok", 0)
+    if not z_tekstom:
+        log(f"Нуль збігів: текстів за пунктами у вибірці немає ({sum(stany.values())} рішень за фільтрами — лише резюме "
+            "чи без тексту англійською/французькою). Це не означає, що практики немає: kartka, zhyvo, EUR-Lex.")
+        return
+    log(f"Нуль збігів: у вибірці тексти за пунктами є ({z_tekstom} рішень), збігів із запитом немає. Перш ніж "
+        "стверджувати, що практики немає, — ширші варіанти, інша мова (французькі тексти), --slova, рубрики:")
+    for opys, z in rozshyrennia(zapyt):
+        k = 0
+        for s_ in sudy:
+            try:
+                k += con.execute(f"SELECT count(DISTINCT pp.celex) FROM (SELECT rowid AS rid FROM p{s_}.punkty_fts WHERE "
+                                 f"punkty_fts MATCH ?) f JOIN p{s_}.punkty pp ON pp.rowid = f.rid JOIN rishennia r ON "
+                                 "r.celex = pp.celex WHERE 1" + "".join(f" AND {x}" for x in u), [z, *p]).fetchone()[0]
+            except sqlite3.OperationalError:
+                pass
+        log(f"  розширення «{opys}» ({z}): {k} рішень")
 
 
 def k_poshuk(a):
@@ -805,6 +1039,16 @@ def k_kartka(a):
         if i:
             print(f"IUROPA: палата — {i['palata'] or '—'}; суддів — {i['k_suddiv'] or '—'}; суддя-доповідач — "
                   f"{i['dopovidach'] or '—'}; генеральний адвокат — {i['gen_advokat'] or '—'}")
+            zv, _ = iuropa_poznachky(con, r["celex"], r["dopovidach"])
+            if ye_tablytsia_meta(con, "teksty_vybir"):
+                tv = con.execute("SELECT * FROM teksty_vybir WHERE celex = ?", (r["celex"],)).fetchone()
+                if tv and tv["rishennia"] == "iuropa" and tv["cellar_stan"] == "ok":
+                    print(f"  Текст — IUROPA ({tv['iuropa_rozbir']}); французький текст CELLAR ({tv['cellar_k']} пп.) "
+                          "збережено в punkty_alt")
+                elif tv and tv["prychyna"]:
+                    print(f"  Текст IUROPA не взято: {PRYCHYNY_IU.get(tv['prychyna'], tv['prychyna'])}")
+            print(f"  Зшито з IUROPA за: {zv}" + ("" if i["kliuch"] == "ecli" else
+                                                 " — реквізити IUROPA (палата, склад, результат) звірити за шапкою рішення"))
             if "dopovidach_rozbizhnist" in i.keys() and i["dopovidach_rozbizhnist"]:
                 print("  Увага: суддя-доповідач у CELLAR і IUROPA різний — перевірити за текстом рішення перед цитуванням.")
             if i["suddi"]:
@@ -1013,6 +1257,7 @@ def k_liniia(a):
         d["riven"] = riven[x["celex"]]
         if iu:
             d["rezultat"] = rezultat_ua(con, x["celex"])
+            d["zviazok_iuropa"], d["konflikt"] = iuropa_poznachky(con, x["celex"], d["dopovidach"])
         riadky.append(d)
     roky, vp = {}, 0
     for d in riadky:
@@ -1081,10 +1326,86 @@ def k_kody(a):
 
 
 # ---------- напряму з CELLAR ----------
+INTERVAL_DOMENU = 0.5      # с між початками запитів до одного домену (≤ 2 запити на секунду, як у збирача)
+MAKS_SPROB = 3             # спроб на запит (повтори — лише 429 і 5xx)
+KESH_ZHYVO_GOD = 24        # скільки годин zhyvo відповідає з кешу
+_chas = time.monotonic
+_spaty = time.sleep
+
+
+class Zablokovano(Exception):
+    """Сервер чи середовище відмовили в доступі (401, 403, 407, 451) — дію зупинити, обхідних шляхів не шукати."""
+
+
+class Klient:
+    """Один клієнт на домен (аудит № 33): пауза INTERVAL_DOMENU перед кожним запитом, включно з файлами після HTTP 300
+    і повторами; повтори лише на 429/5xx (Retry-After або 2, 6 с), не більше MAKS_SPROB; блокування — Zablokovano."""
+
+    def __init__(self):
+        self.ostanni = {}
+
+    def skynuty(self):
+        self.ostanni.clear()
+
+    def zapyt(self, url, headers=None, timeout=120):
+        """→ (код, тіло): 200, 300 («кілька варіантів» — тіло з посиланнями) чи 404; решта — виняток."""
+        domen = urllib.parse.urlsplit(url).hostname or ""
+        for sproba in range(MAKS_SPROB):
+            chekaty = self.ostanni.get(domen, -1e12) + INTERVAL_DOMENU - _chas()
+            if chekaty > 0:
+                _spaty(chekaty)
+            self.ostanni[domen] = _chas()
+            req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    return 200, r.read()
+            except urllib.error.HTTPError as e:
+                if e.code in (300, 404):
+                    return e.code, e.read()
+                if e.code in (401, 403, 407, 451):
+                    raise Zablokovano(f"{domen}: HTTP {e.code}")
+                if e.code not in (429, 500, 502, 503, 504) or sproba == MAKS_SPROB - 1:
+                    raise
+                try:
+                    pauza = float((e.headers or {}).get("Retry-After") or 0)
+                except (TypeError, ValueError):
+                    pauza = 0
+                pauza = min(max(pauza, 2 * 3 ** sproba), 60)
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                if sproba == MAKS_SPROB - 1:
+                    raise
+                pauza = 2 * 3 ** sproba
+            _spaty(pauza)
+        raise RuntimeError(f"{url}: вичерпано спроби")
+
+
+KLIENT = Klient()
+
+
 def sparql(zapyt):
     url = SPARQL + "?" + urllib.parse.urlencode({"query": zapyt, "format": "application/sparql-results+json"})
-    with zapyt_url(url, timeout=120) as r:
-        return json.loads(r.read().decode("utf-8"))["results"]["bindings"]
+    kod, tilo = KLIENT.zapyt(url, timeout=120)
+    if kod != 200:
+        raise RuntimeError(f"SPARQL: HTTP {kod}")
+    return json.loads(tilo.decode("utf-8"))["results"]["bindings"]
+
+
+def kesh_zhyvo(celex, mova, dani=None):
+    """Кеш zhyvo на KESH_ZHYVO_GOD год: без dani — прочитати (None, якщо немає чи застарів), з dani — записати."""
+    p = os.path.join(KESH, "zhyvo", f"{celex}.{mova or 'eng-fra'}.json.gz")
+    if dani is not None:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with gzip.open(p + ".tmp", "wt", encoding="utf-8") as f:
+            json.dump(dani, f, ensure_ascii=False)
+        os.replace(p + ".tmp", p)
+        return dani
+    try:
+        if time.time() - os.path.getmtime(p) < KESH_ZHYVO_GOD * 3600:
+            with gzip.open(p, "rt", encoding="utf-8") as f:
+                return json.load(f)
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 def html_v_tekst(b):
@@ -1095,6 +1416,44 @@ def html_v_tekst(b):
     t = html.unescape(re.sub(r"<[^>]+>", "", t))
     t = re.sub(r"[ \t ]+", " ", t)
     return re.sub(r"\n\s*\n+", "\n\n", t).strip()
+
+
+def zhyvo_z_cellar(celex, mova_):
+    """Метадані (SPARQL) і текст документа з CELLAR через KLIENT. → {b, tekst, dzh, movy}."""
+    q = ('PREFIX cdm: <http://publications.europa.eu/ontology/cdm#> SELECT ?d ?e ?t WHERE { '
+         f'?w cdm:resource_legal_id_celex "{celex}"^^<http://www.w3.org/2001/XMLSchema#string> . '
+         'OPTIONAL { ?w cdm:work_date_document ?d } OPTIONAL { ?w cdm:case-law_ecli ?e } '
+         'OPTIONAL { ?x cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language '
+         '<http://publications.europa.eu/resource/authority/language/ENG> ; cdm:expression_title ?t } } LIMIT 5')
+    b = sparql(q)
+    movy = [mova_] if mova_ else ["eng", "fra"]
+    tekst, dzh, zbii = "", "", False
+    if b:
+        for mova in movy:
+            for accept in ("application/xhtml+xml", "text/html"):
+                try:
+                    kod, dani = KLIENT.zapyt(CELEX_URL + celex, {"Accept": accept, "Accept-Language": mova})
+                    if kod == 300:
+                        posyl = re.findall(r'href="(https?://publications\.europa\.eu/resource/cellar/[^"]+)"',
+                                           dani.decode("utf-8", "replace"))
+                        dani = b""
+                        for u in list(dict.fromkeys(posyl))[:3]:
+                            kod2, d2 = KLIENT.zapyt(u, {"Accept": accept})
+                            if kod2 == 200 and d2 and len(d2) > 2000:
+                                dani = d2
+                                break
+                    elif kod != 200:
+                        dani = b""
+                except Zablokovano:
+                    raise
+                except (urllib.error.HTTPError, urllib.error.URLError, RuntimeError, OSError):
+                    dani, zbii = b"", True   # 5xx після обмежених повторів чи обрив — наступний варіант
+                if dani and len(dani) > 2000:
+                    tekst, dzh = html_v_tekst(dani), f"{mova}, {accept}"
+                    break
+            if tekst:
+                break
+    return {"b": b, "tekst": tekst, "dzh": dzh, "movy": movy, "zbii": zbii and not tekst}
 
 
 def k_zhyvo(a):
@@ -1109,15 +1468,20 @@ def k_zhyvo(a):
         lit, num, rik = n[0], int(n.split("-")[1].split("/")[0]), n.split("/")[1]
         stolittia = "20" if int(rik) < 50 else "19"
         celex = f"6{stolittia}{rik}{lit}J{num:04d}"
-    q = ('PREFIX cdm: <http://publications.europa.eu/ontology/cdm#> SELECT ?d ?e ?t WHERE { '
-         f'?w cdm:resource_legal_id_celex "{celex}"^^<http://www.w3.org/2001/XMLSchema#string> . '
-         'OPTIONAL { ?w cdm:work_date_document ?d } OPTIONAL { ?w cdm:case-law_ecli ?e } '
-         'OPTIONAL { ?x cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language '
-         '<http://publications.europa.eu/resource/authority/language/ENG> ; cdm:expression_title ?t } } LIMIT 5')
     try:
-        b = sparql(q)
-    except Exception as e:  # noqa: BLE001
-        raise SystemExit(f"CELLAR (SPARQL) недоступний: {e}. Назвіть користувачу дію і причину; обхідних шляхів не шукати.")
+        k = kesh_zhyvo(celex, a.mova)
+        if k is None:
+            k = zhyvo_z_cellar(celex, a.mova)
+            if not k["zbii"]:
+                kesh_zhyvo(celex, a.mova, k)   # невдалу спробу (помилки сервера) не кешувати
+        else:
+            log(f"zhyvo: з кешу (до {KESH_ZHYVO_GOD} год; щоб отримати заново — видаліть {os.path.join(KESH, 'zhyvo')})")
+    except Zablokovano as e:
+        raise SystemExit(f"Доступ до CELLAR заблоковано ({e}) — дію зупинено. Назвіть користувачу дію (zhyvo {celex}) і "
+                         "причину; обхідних шляхів не шукати.")
+    except (RuntimeError, OSError, ValueError, urllib.error.URLError) as e:
+        raise SystemExit(f"CELLAR недоступний: {e}. Назвіть користувачу дію і причину; обхідних шляхів не шукати.")
+    b, tekst, dzh, movy = k["b"], k["tekst"], k["dzh"], k["movy"]
     if not b:
         print(f"{celex}: у CELLAR такого документа немає (перевірте номер; для ухвал — CO, для висновків — CC).")
         return
@@ -1126,36 +1490,11 @@ def k_zhyvo(a):
           f"{x.get('e', {}).get('value', 'ECLI не зазначено')}")
     if x.get("t"):
         print("Назва: " + x["t"]["value"].replace("#", " | ")[:600])
-    movy = [a.mova] if a.mova else ["eng", "fra"]
-    tekst, dzh = "", ""
-    for mova in movy:
-        for accept in ("application/xhtml+xml", "text/html"):
-            try:
-                with zapyt_url(CELEX_URL + celex, {"Accept": accept, "Accept-Language": mova}, timeout=120) as r:
-                    dani = r.read()
-            except urllib.error.HTTPError as e:
-                if e.code == 300:
-                    posyl = re.findall(r'href="(https?://publications\.europa\.eu/resource/cellar/[^"]+)"',
-                                       e.read().decode("utf-8", "replace"))
-                    dani = b""
-                    for u in posyl[:3]:
-                        try:
-                            with zapyt_url(u, {"Accept": accept}, timeout=120) as r:
-                                dani = r.read()
-                            break
-                        except Exception:  # noqa: BLE001
-                            continue
-                else:
-                    continue
-            except Exception:  # noqa: BLE001
-                continue
-            if dani and len(dani) > 2000:
-                tekst, dzh = html_v_tekst(dani), f"{mova}, {accept}"
-                break
-            time.sleep(0.5)
-        if tekst:
-            break
     if not tekst:
+        if k.get("zbii"):
+            print(f"Текст {'/'.join(movy)} отримати не вдалося: сервер CELLAR відповідав помилкою (після обмежених "
+                  f"повторів) — це не означає, що тексту немає; повторіть пізніше або EUR-Lex: {EURLEX}{celex}")
+            return
         print(f"Тексту {'/'.join(movy)} у CELLAR немає (можливо, лише мовою провадження). EUR-Lex: {EURLEX}{celex}")
         return
     print(f"Текст: {dzh}; {len(tekst)} символів. EUR-Lex: {EURLEX}{celex}")
