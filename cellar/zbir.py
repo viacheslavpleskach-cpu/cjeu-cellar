@@ -373,6 +373,19 @@ def _dniv(iso):
         return 10 ** 6
 
 
+def zminenyi_pislia_tekstu(z, j):
+    """Документ змінено в CELLAR (lastModificationDate) після того, як отримано його текст (аудит № 29). Версія тексту —
+    tekst_zmineno; записи без неї — за днем спроби. Записи збірки 20.12.2026 13:30 мають zmineno без tekst_zmineno:
+    тоді версію записано, а текст не запитано (цикл обривався на «текст цією мовою вже є») — запитати знову."""
+    if j.get('stan') not in ('ok', 'reziume') or not z.get('zmineno'):
+        return False
+    if j.get('tekst_zmineno'):
+        return z['zmineno'][:19] > j['tekst_zmineno'][:19]
+    if j.get('zmineno'):
+        return True
+    return bool(j.get('sproba')) and z['zmineno'][:10] > j['sproba'][:10]
+
+
 def potribno(z, zh):
     """Чи треба (ще раз) завантажувати текст."""
     if not plan(z):
@@ -384,12 +397,8 @@ def potribno(z, zh):
         return j.get('sproba') != dt.date.today().isoformat()  # помилка сервера — знову в наступному запуску
     ye_eng = bool(z['formaty_en'])
     # документ змінено в CELLAR після завантаження (lastModificationDate) — текст отримати знову (аудит № 29)
-    if j['stan'] in ('ok', 'reziume') and z.get('zmineno'):
-        if j.get('zmineno'):          # версія, з якою звірено текст
-            if z['zmineno'][:19] > j['zmineno'][:19]:
-                return True
-        elif j.get('sproba') and z['zmineno'][:10] > j['sproba'][:10]:   # старі записи журналу — за днем спроби
-            return True
+    if zminenyi_pislia_tekstu(z, j):
+        return True
     if j['stan'] == 'ok' and (j['mova'] == 'eng' or not ye_eng):
         return False
     if j.get('plan', 1) < PLAN_VERSIIA:
@@ -438,11 +447,14 @@ def _teksty_tsykl(a, cherha, zh, kinets, sohodni, zmineni_koshyky, zberehty):
             return zrobleno, pomylok, pomylok_pospil, f'{pomylok_pospil} документів поспіль з помилкою сервера'
         c = z['celex']
         stare = zh.get(c)
+        zminenyi = bool(stare) and zminenyi_pislia_tekstu(z, stare)
         kraschyi = None   # (дані, мова, розширення, результат розбиття)
         pomylka = ''
         for accept, mova, ext in plan(z):
-            if stare and stare['stan'] == 'ok' and stare['mova'] == mova:
-                break  # далі в плані — те, що вже є
+            if stare and stare['stan'] == 'ok' and stare['mova'] == mova and not zminenyi:
+                break  # далі в плані — те, що вже є (документ не змінювався після отримання тексту)
+            if zminenyi and stare['stan'] == 'ok' and mova != stare['mova']:
+                continue  # змінений документ — лише та сама мова, що вже є в кеші
             try:
                 varianty = [zapyt(CELEX_URL + c, headers={'Accept': accept, 'Accept-Language': mova})]
             except urllib.error.HTTPError as e:
@@ -475,9 +487,13 @@ def _teksty_tsykl(a, cherha, zh, kinets, sohodni, zmineni_koshyky, zberehty):
         zapys = dict(stare or {})
         zapys['sproba'] = sohodni
         zapys['plan'] = PLAN_VERSIIA
-        if z.get('zmineno') and (kraschyi or not pomylka):
-            zapys['zmineno'] = z['zmineno']  # версія CELLAR, з якою звірено текст (повторне отримання — № 29)
-        if kraschyi and (kraschyi[3]['punkty'] or not (stare and stare['stan'] == 'ok')):
+        zapys.pop('zmineno', None)   # ключ збірки 20.12.2026 13:30 (версію записано без запиту тексту)
+        if z.get('zmineno') and kraschyi:
+            zapys['tekst_zmineno'] = z['zmineno']  # версія CELLAR, з якою отримано текст (повторне отримання — № 29)
+        elif zminenyi:
+            zapys['zmineno'] = z['zmineno']   # змінений документ не отримано (помилка) — спробувати в наступній збірці
+        if kraschyi and (kraschyi[3]['punkty'] or not (stare and stare['stan'] == 'ok')) and not (
+                zminenyi and stare and stare['stan'] == 'ok' and not kraschyi[3]['punkty']):
             dani, mova, ext, r = kraschyi
             k = koshyk(c)
             os.makedirs(os.path.join(a.kesh, k), exist_ok=True)

@@ -285,8 +285,59 @@ class Perelik29(unittest.TestCase):
         z = {"celex": "62020CJ0001", "formaty_en": ["xhtml", "xml"], "formaty_fr": [], "zmineno": "2026-12-18T10:00:00"}
         zh = {"62020CJ0001": {"stan": "ok", "mova": "eng", "sproba": "2026-12-14", "plan": zbir.PLAN_VERSIIA}}
         self.assertTrue(zbir.potribno(z, zh))
-        zh["62020CJ0001"]["zmineno"] = "2026-12-18T10:00:00"
+        zh["62020CJ0001"]["tekst_zmineno"] = "2026-12-18T10:00:00"
         self.assertFalse(zbir.potribno(z, zh))
+
+
+class Teksty29(unittest.TestCase):
+    """_teksty_tsykl: змінений у CELLAR документ із наявним англійським текстом справді запитується знову (у збірці
+    20.12.2026 13:30 цикл обривався на «текст цією мовою вже є» — 182 документи «опрацьовано» без запиту)."""
+
+    def test_zminenyi_dokument_zapytuietsia(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            z = {"celex": "62020CJ0001", "formaty_en": ["xhtml", "xml"], "formaty_fr": [], "zmineno": "2026-12-18T10:00:00",
+                 "data": "2020-01-01"}
+            zh = {"62020CJ0001": {"stan": "ok", "mova": "eng", "sproba": "2026-12-14", "plan": zbir.PLAN_VERSIIA,
+                                  "f": "", "format": "xhtml", "k": 1}}
+            novyi = ('<html><body><table><tr><td><p class="coj-count" id="point1">1</p></td><td><p>New text.</p>'
+                     '</td></tr></table></body></html>').encode() + b" " * 2000
+            zapyty = []
+            with patch.object(zbir, "zapyt", lambda url, **kw: zapyty.append(url) or novyi), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                zbir._teksty_tsykl(types.SimpleNamespace(kesh=tmp), [z], zh, 1e18, "2026-12-20", set(), lambda: None)
+            self.assertEqual(len(zapyty), 1, "документ не запитано знову")
+            self.assertEqual(zh["62020CJ0001"].get("tekst_zmineno"), "2026-12-18T10:00:00")
+            self.assertFalse(zbir.potribno(z, zh))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_pomylka_ne_hubyt_zminy(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            z = {"celex": "62020CJ0001", "formaty_en": ["xhtml", "xml"], "formaty_fr": ["html"],
+                 "zmineno": "2026-12-18T10:00:00", "data": "2020-01-01"}
+            zh = {"62020CJ0001": {"stan": "ok", "mova": "eng", "sproba": "2026-12-14", "plan": zbir.PLAN_VERSIIA,
+                                  "f": "", "format": "xhtml", "k": 1}}
+            zapyty = []
+
+            def zbii(url, headers=None, **kw):
+                zapyty.append(headers.get("Accept-Language"))
+                raise urllib.error.HTTPError(url, 503, "x", {}, None)
+            with patch.object(zbir, "zapyt", zbii), contextlib.redirect_stdout(io.StringIO()):
+                zbir._teksty_tsykl(types.SimpleNamespace(kesh=tmp), [z], zh, 1e18, "2026-12-20", set(), lambda: None)
+            self.assertEqual(set(zapyty), {"eng"}, "лише та сама мова")
+            self.assertEqual(zh["62020CJ0001"]["stan"], "ok")
+            self.assertTrue(zbir.potribno(z, zh), "невдале повторне отримання — знову в наступній збірці")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_zapys_bez_perevirky_tekstu(self):
+        # записи збірки 20.12.2026 13:30: zmineno записано, а текст не отримано — запитати знову
+        z = {"celex": "62020CJ0001", "formaty_en": ["xhtml", "xml"], "formaty_fr": [], "zmineno": "2026-12-18T10:00:00"}
+        zh = {"62020CJ0001": {"stan": "ok", "mova": "eng", "sproba": "2026-12-20", "plan": zbir.PLAN_VERSIIA,
+                              "zmineno": "2026-12-18T10:00:00"}}
+        self.assertTrue(zbir.potribno(z, zh))
 
 
 class Indeks29(unittest.TestCase):
