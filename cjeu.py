@@ -60,6 +60,8 @@ EUR-Lex (посилання в kartka).
 номер палати чи код), --provadzhennia (preiudytsiine, nevykonannia, skasuvannia, apeliatsiia, shkoda, sluzhba чи
 код), --derzhava POL,HUN, --dopovidach, --gen-advokat, --rubryka, --storona, --vytiah, --limit, --sort; лише в повному
 індексі — --rezultat (successful, unfounded, inadmissible, …), а --slova шукає й у тезах і ключових словах IUROPA.
+Версія 1.5.1 (21.12.2026; рецензія раунду 4 аудиту практики, Н16): локальний файл без SHA-256 самого файла (стан до 1.5.0 —
+лише SHA архіву) або без очікуваного SHA архіву з маніфесту не вважається перевіреним — завантажується знову.
 """
 import argparse
 import csv
@@ -80,7 +82,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSIIA = "1.5.0"
+VERSIIA = "1.5.1"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -297,12 +299,10 @@ def lok_tsilyi(k, ochikuvanyi_gz=None):
         return False
     st = lok_stan()
     z = st.get(n)
-    if isinstance(z, str):  # стан до 1.5.0: файл уже перевірено за SHA .gz під час завантаження — запам'ятати відбиток
-        z = st[n] = {"sha256_gz": z, "sha256": sha_failu(p), "vidbytok": vidbytok(p)}
-        zapysaty_stan(st)
+    # Старий запис зі SHA лише архіву не підтверджує поточних локальних байтів.
     if not isinstance(z, dict) or not z.get("sha256"):
         return False
-    if ochikuvanyi_gz and z.get("sha256_gz") != ochikuvanyi_gz:
+    if not ochikuvanyi_gz or z.get("sha256_gz") != ochikuvanyi_gz:
         return False
     if z.get("vidbytok") == vidbytok(p):
         return True
