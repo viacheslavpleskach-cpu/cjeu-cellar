@@ -60,6 +60,8 @@ EUR-Lex (посилання в kartka).
 номер палати чи код), --provadzhennia (preiudytsiine, nevykonannia, skasuvannia, apeliatsiia, shkoda, sluzhba чи
 код), --derzhava POL,HUN, --dopovidach, --gen-advokat, --rubryka, --storona, --vytiah, --limit, --sort; лише в повному
 індексі — --rezultat (successful, unfounded, inadmissible, …), а --slova шукає й у тезах і ключових словах IUROPA.
+Версія 1.5.3 (22.12.2026; аудит практики, пакет раунду 5): порожній чи обрізаний meta.json у кеші (втрата живлення) — комплект
+звіряється й за потреби завантажується знову, без мережі — відмова; раніше кожна команда падала, доки кеш не вилучать вручну.
 Версія 1.5.2 (21.12.2026; аудит практики, пакет раунду 5): кілька одночасних процесів — замок кешу: один завантажує,
 інші чекають і беруть готове (раніше з чотирьох одночасних перших запусків три падали, а читач міг дістати частини різних
 випусків).
@@ -85,7 +87,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSIIA = "1.5.2"
+VERSIIA = "1.5.3"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -170,8 +172,14 @@ def shliakh(k):
 
 
 def lok_meta():
-    p = os.path.join(KESH, "meta.json")
-    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else None
+    """meta.json локального комплекту; None — файла немає або він зіпсований (порожній чи обрізаний після втрати живлення):
+    тоді комплект завантажується знову, а без мережі — відмова."""
+    try:
+        with open(os.path.join(KESH, "meta.json"), encoding="utf-8") as f:
+            m = json.load(f)
+    except (FileNotFoundError, ValueError):
+        return None
+    return m if isinstance(m, dict) else None
 
 
 def zapyt_url(url, headers=None, timeout=120):
