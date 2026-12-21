@@ -60,6 +60,9 @@ EUR-Lex (посилання в kartka).
 номер палати чи код), --provadzhennia (preiudytsiine, nevykonannia, skasuvannia, apeliatsiia, shkoda, sluzhba чи
 код), --derzhava POL,HUN, --dopovidach, --gen-advokat, --rubryka, --storona, --vytiah, --limit, --sort; лише в повному
 індексі — --rezultat (successful, unfounded, inadmissible, …), а --slova шукає й у тезах і ключових словах IUROPA.
+Версія 1.5.2 (21.12.2026; аудит практики, пакет раунду 5): кілька одночасних процесів — замок кешу: один завантажує,
+інші чекають і беруть готове (раніше з чотирьох одночасних перших запусків три падали, а читач міг дістати частини різних
+випусків).
 Версія 1.5.1 (21.12.2026; рецензія раунду 4 аудиту практики, Н16): локальний файл без SHA-256 самого файла (стан до 1.5.0 —
 лише SHA архіву) або без очікуваного SHA архіву з маніфесту не вважається перевіреним — завантажується знову.
 """
@@ -82,7 +85,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSIIA = "1.5.1"
+VERSIIA = "1.5.2"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -282,8 +285,9 @@ def lok_stan():
 
 
 def zapysaty_stan(st):
-    tmp = os.path.join(KESH, "lokalni.json.tmp")
-    json.dump(st, open(tmp, "w", encoding="utf-8"), indent=1)
+    tmp = os.path.join(KESH, f"lokalni.json.{os.getpid()}.tmp")   # спільний замок можуть тримати кілька процесів
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(st, f, indent=1)
     os.replace(tmp, os.path.join(KESH, "lokalni.json"))
 
 
@@ -322,11 +326,57 @@ def mezha_perevirky():
         return 600.0
 
 
+_zamok_keshu = None        # (шлях, відкритий файл) — замок кешу цього процесу
+
+
+def zamknuty(vykliuchnyi=False, strok=900):
+    """Замок кешу між процесами (fcntl.flock на {KESH}/.zamok). Спільний тримається до кінця процесу: поки він читає бази,
+    інший процес не замінить комплект; виключний — на час завантаження й заміни. Невдала зміна замка звільняє
+    попередній (flock), тож два процеси, що чекають виключного, один одного не блокують. Без fcntl (Windows) — без замка."""
+    global _zamok_keshu
+    try:
+        import fcntl
+    except ImportError:
+        return
+    p = os.path.join(KESH, ".zamok")
+    if _zamok_keshu is None or _zamok_keshu[0] != p:
+        if _zamok_keshu:
+            _zamok_keshu[1].close()
+        _zamok_keshu = (p, open(p, "a+b"))
+    kinets, skazano = time.time() + strok, False
+    while True:
+        try:
+            fcntl.flock(_zamok_keshu[1], (fcntl.LOCK_EX if vykliuchnyi else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+            return
+        except OSError:
+            if time.time() > kinets:
+                raise SystemExit(f"Кеш індексу {KESH} понад {strok // 60} хв зайнятий іншим процесом — дію зупинено; дочекайтеся "
+                                 "його завершення й повторіть.")
+            if not skazano:
+                log("Чекаю: індекс оновлює або читає інший процес…")
+                skazano = True
+            time.sleep(0.1)
+
+
 def onovyty(prymusovo=False, punkty=(), tykho=False):
-    """Метадані — завжди; тексти пунктів — лише для судів із punkty ('C', 'T'). Повертає meta.json релізу."""
-    global REZHYM, FAILY, KESH
+    """Метадані — завжди; тексти пунктів — лише для судів із punkty ('C', 'T'). Повертає meta.json релізу. Перевірка й
+    оновлення — під замком кешу; після повернення процес тримає спільний замок (1.5.2)."""
     vybraty_rezhym()
     os.makedirs(KESH, exist_ok=True)
+    zamknuty()
+    perev, m = os.path.join(KESH, ".perevireno"), lok_meta()
+    if not prymusovo and m and os.path.exists(perev) and time.time() - os.path.getmtime(perev) < mezha_perevirky() and \
+            all(lok_tsilyi(k, sha_relizu(m, k)) for k in ["meta", *punkty]):
+        return m
+    zamknuty(True)      # інший процес міг щойно оновити індекс — _onovyty перевіряє все спочатку
+    try:
+        return _onovyty(prymusovo, punkty, tykho)
+    finally:
+        zamknuty()
+
+
+def _onovyty(prymusovo=False, punkty=(), tykho=False):
+    global REZHYM, FAILY, KESH
     perev = os.path.join(KESH, ".perevireno")
     m = lok_meta()
     svizhe = m and os.path.exists(perev) and time.time() - os.path.getmtime(perev) < mezha_perevirky()
@@ -398,6 +448,8 @@ def potribni_punkty(sudy):
     zastari = [s for s in sudy if not lok_tsilyi(s, sha_relizu(m, s))]
     if zastari:
         onovyty(punkty=tuple(zastari))
+        if m and (lok_meta() or {}).get("fajly") != m.get("fajly"):   # база метаданих уже відкрита — вона з попереднього
+            raise SystemExit("Індекс щойно оновлено (новий випуск) — повторіть команду.")
 
 
 def vik(m):
