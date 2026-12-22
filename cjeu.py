@@ -60,6 +60,9 @@ EUR-Lex (посилання в kartka).
 номер палати чи код), --provadzhennia (preiudytsiine, nevykonannia, skasuvannia, apeliatsiia, shkoda, sluzhba чи
 код), --derzhava POL,HUN, --dopovidach, --gen-advokat, --rubryka, --storona, --vytiah, --limit, --sort; лише в повному
 індексі — --rezultat (successful, unfounded, inadmissible, …), а --slova шукає й у тезах і ключових словах IUROPA.
+Версія 1.5.5 (22.12.2026; самоперевірка після аудиту практики): після невдалої активації нового випуску кожен запуск
+попереджає, що індекс старий (раніше наступні запуски — мовчки); meta.json випуску не того типу — попередній комплект, а не
+AttributeError; кеш zhyvo — тимчасовий файл свій у кожного процесу, обрізаний файл — як відсутній.
 Версія 1.5.4 (22.12.2026; рецензія раунду 5, Н25 — патч аудитора): lokalni.json, що містить не словник (список, null, рядок,
 число), — як відсутній; раніше — AttributeError.
 Версія 1.5.3 (22.12.2026; аудит практики, пакет раунду 5): порожній чи обрізаний meta.json у кеші (втрата живлення) — комплект
@@ -88,8 +91,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 
-VERSIIA = "1.5.4"
+VERSIIA = "1.5.5"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -173,15 +177,27 @@ def shliakh(k):
     return os.path.join(KESH, FAILY[k])
 
 
+def perevir_meta(m):
+    """→ m, якщо meta.json випуску має очікувану будову; інакше ValueError. До 1.5.5 рядок, число чи список замість словника
+    (або всередині «fajly») давали AttributeError замість роботи з попереднім цілим комплектом."""
+    if not isinstance(m, dict) or not m:
+        raise ValueError("meta.json випуску — порожній або не словник")
+    f = m.get("fajly", {})
+    if not isinstance(f, dict) or not all(isinstance(x, dict) for x in f.values()):
+        raise ValueError("у meta.json випуску «fajly» — не словник словників")
+    if not isinstance(m.get("zibrano", ""), str) or not all(isinstance(x.get("bait", 0), (int, float)) for x in f.values()):
+        raise ValueError("у meta.json випуску дата збирання чи розмір — не того типу")
+    return m
+
+
 def lok_meta():
     """meta.json локального комплекту; None — файла немає або він зіпсований (порожній чи обрізаний після втрати живлення):
     тоді комплект завантажується знову, а без мережі — відмова."""
     try:
         with open(os.path.join(KESH, "meta.json"), encoding="utf-8") as f:
-            m = json.load(f)
+            return perevir_meta(json.load(f))
     except (FileNotFoundError, ValueError):
         return None
-    return m if isinstance(m, dict) else None
 
 
 def zapyt_url(url, headers=None, timeout=120):
@@ -397,9 +413,9 @@ def _onovyty(prymusovo=False, punkty=(), tykho=False):
         try:
             tmp = os.path.join(KESH, "meta.json.tmp")
             vidkryty_aktyv("meta.json", tmp)
-            m_novyi = json.load(open(tmp, encoding="utf-8"))
+            with open(tmp, encoding="utf-8") as f:
+                m_novyi = perevir_meta(json.load(f))
             os.remove(tmp)
-            open(perev, "w").close()
         except Exception as e:  # noqa: BLE001
             if REZHYM == "povnyi" and (not os.path.exists(shliakh("meta")) or not m) and \
                     os.environ.get("CJEU_DZHERELO", "auto").lower() != "povnyi":
@@ -413,7 +429,13 @@ def _onovyty(prymusovo=False, punkty=(), tykho=False):
                                  "дію (завантаження релізу shar-cellar з github.com) і причину; обхідних шляхів не шукати.")
             if not tykho:
                 log(f"Реліз індексу недоступний ({e}); працюю з локальним індексом.")
-    return aktyvuvaty(m_novyi or m, m if m_novyi else None, punkty, tykho)
+    rez = aktyvuvaty(m_novyi or m, m if m_novyi else None, punkty, tykho)
+    if m_novyi:         # позначка «перевірено» — лише коли новий комплект активовано (1.5.5): інакше наступні запуски
+        if rez is m_novyi:                              # читали б попередній без попередження
+            open(perev, "w").close()
+        elif os.path.exists(perev):
+            os.remove(perev)
+    return rez
 
 
 def aktyvuvaty(m, m_staryi, punkty, tykho=False):
@@ -1459,15 +1481,16 @@ def kesh_zhyvo(celex, mova, dani=None):
     p = os.path.join(KESH, "zhyvo", f"{celex}.{mova or 'eng-fra'}.json.gz")
     if dani is not None:
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        with gzip.open(p + ".tmp", "wt", encoding="utf-8") as f:
+        tmp = f"{p}.{os.getpid()}.tmp"          # своя назва в кожного процесу (1.5.5)
+        with gzip.open(tmp, "wt", encoding="utf-8") as f:
             json.dump(dani, f, ensure_ascii=False)
-        os.replace(p + ".tmp", p)
+        os.replace(tmp, p)
         return dani
     try:
         if time.time() - os.path.getmtime(p) < KESH_ZHYVO_GOD * 3600:
             with gzip.open(p, "rt", encoding="utf-8") as f:
                 return json.load(f)
-    except (OSError, ValueError):
+    except (OSError, EOFError, ValueError, zlib.error):      # немає, порожній чи обрізаний
         pass
     return None
 
