@@ -60,6 +60,9 @@ EUR-Lex (посилання в kartka).
 номер палати чи код), --provadzhennia (preiudytsiine, nevykonannia, skasuvannia, apeliatsiia, shkoda, sluzhba чи
 код), --derzhava POL,HUN, --dopovidach, --gen-advokat, --rubryka, --storona, --vytiah, --limit, --sort; лише в повному
 індексі — --rezultat (successful, unfounded, inadmissible, …), а --slova шукає й у тезах і ключових словах IUROPA.
+Версія 1.5.6 (24.12.2026; повний аудит 23.12.2026, № 25, 27): прізвища суддів, що стоять у тексті одразу після резолютивної
+частини, більше не показуються як її кінець (6686 рішень з 25 440); --punkty приймає тире («134–136») і «п. 134», а
+нерозпізнане — помилка з поясненням, а не ValueError.
 Версія 1.5.5 (22.12.2026; самоперевірка після аудиту практики): після невдалої активації нового випуску кожен запуск
 попереджає, що індекс старий (раніше наступні запуски — мовчки); meta.json випуску не того типу — попередній комплект, а не
 AttributeError; кеш zhyvo — тимчасовий файл свій у кожного процесу, обрізаний файл — як відсутній.
@@ -93,7 +96,7 @@ import urllib.parse
 import urllib.request
 import zlib
 
-VERSIIA = "1.5.5"
+VERSIIA = "1.5.6"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -1157,7 +1160,7 @@ def k_kartka(a):
         print(f"Значення для України (оцінка СДІ): {znachennia_ua(r)}")
     print(f"Текст: {stan_tekstu(r)}")
     if r["rezoliutyvna"]:
-        print("Резолютивна частина:\n" + textwrap.indent(textwrap.fill(r["rezoliutyvna"], 110), "  "))
+        print("Резолютивна частина:\n" + textwrap.indent(textwrap.fill(bez_pidpysiv(r["rezoliutyvna"], r["dopovidach"]), 110), "  "))
     vykh = con.execute("SELECT count(*) FROM posylannia WHERE z = ?", (r["celex"],)).fetchone()[0]
     vkh = con.execute("SELECT count(*) FROM posylannia WHERE na = ?", (r["celex"],)).fetchone()[0]
     print(f"Посилання: документів практики, на які посилається це рішення, — {vykh}; рішень, що посилаються на нього, — "
@@ -1169,17 +1172,44 @@ def k_kartka(a):
     print(pidpys(m))
 
 
+# 1.5.6: у текстах CELLAR прізвища суддів (підписи) стоять одразу після резолютивної частини й без розділового знака потрапляли в неї
+_CHASTKY = {"de", "da", "do", "dos", "van", "der", "den", "von", "di", "la", "le", "du", "des", "del", "della", "af", "ter", "ten", "y", "e"}
+_KINETS_RECHENNIA = re.compile(r"(?<!\s[A-ZÀ-ÖØ-Þ])[.;:)»”\"](?=\s)")
+_ZVERTANNIA = re.compile(r"\b(?:M|MM|Mr|Mrs|Ms|Mme|Mmes|Mlle|Dr)\.$")
+
+
+def bez_pidpysiv(rez, dopovidach=""):
+    """Резолютивна частина без прізвищ суддів наприкінці. Відрізається лише перелік власних назв після закінченого речення: щонайменше
+    дві (або одна — прізвище судді-доповідача, коли справу вирішив суддя одноособово)."""
+    t = (rez or "").rstrip()
+    if not t or t[-1] in ".;:)»”\"":
+        return t
+    poch = max(0, len(t) - 400)
+    kintsi = [m.end() + poch for m in _KINETS_RECHENNIA.finditer(t[poch:])]
+    if not kintsi or _ZVERTANNIA.search(t[:kintsi[-1]]):
+        return t
+    slova = t[kintsi[-1]:].split()
+    imena = [w for w in slova if w not in _CHASTKY]
+    if not imena or any(not w[0].isupper() or re.search(r"[\d,&+/]", w) for w in imena) or all(w.isupper() for w in imena):
+        return t
+    dop = {w.lower() for w in re.findall(r"[\w'’‑-]+", dopovidach or "") if len(w) > 2}
+    if sum(len(w) > 2 for w in imena) < 2 and imena[0].lower() not in dop:
+        return t
+    return t[:kintsi[-1]].rstrip()
+
+
 def rozibraty_punkty(spec):
     rez = set()
     for ch in (spec or "").split(","):
-        ch = ch.strip()
+        ch = re.sub(r"\s*[‐‑‒–—−]\s*", "-", ch.strip())      # 1.5.6: «134–136» із тире (раніше — ValueError)
+        ch = re.sub(r"^(?:пп?|п\.|пункт\w*|paras?|§+)\.?\s*", "", ch, flags=re.I)
         if not ch:
             continue
-        if "-" in ch:
-            x, y = sorted((int(z) for z in ch.split("-", 1)))
-            rez.update(range(x, y + 1))
-        else:
-            rez.add(int(ch))
+        m = re.fullmatch(r"(\d+)(?:\s*-\s*(\d+))?", ch)
+        if not m:
+            raise SystemExit(f"--punkty «{spec}»: не розпізнано «{ch}» (приклади: 134, 134-136, 120-140,150)")
+        x, y = sorted((int(m[1]), int(m[2] or m[1])))
+        rez.update(range(x, y + 1))
     return rez
 
 
@@ -1198,7 +1228,7 @@ def k_tekst(a):
     vsi = db.execute("SELECT n, rozdil, tekst FROM punkty WHERE celex = ? ORDER BY rowid", (r["celex"],)).fetchall()
     vyvid = []
     if a.rezoliutyvna:
-        vyvid.append(("резолютивна частина", r["rezoliutyvna"]))
+        vyvid.append(("резолютивна частина", bez_pidpysiv(r["rezoliutyvna"], r["dopovidach"])))
     elif a.shukaty:
         f = norm_tekst(a.shukaty)
         indeksy = [i for i, (_, _, t) in enumerate(vsi) if f in norm_tekst(t)]

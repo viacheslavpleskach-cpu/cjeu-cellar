@@ -41,6 +41,21 @@ class Dopomizhni(unittest.TestCase):
 
     def test_punkty(self):
         self.assertEqual(cjeu.rozibraty_punkty("3-5, 9"), {3, 4, 5, 9})
+        for z in ("3–5, 9", "3 — 5,9", "пп. 3-5, 9", "5-3, п. 9"):                # 1.5.6: тире, «п.», зворотний діапазон
+            self.assertEqual(cjeu.rozibraty_punkty(z), {3, 4, 5, 9}, z)
+        with self.assertRaises(SystemExit):
+            cjeu.rozibraty_punkty("три")
+
+    def test_rezoliutyvna_bez_pidpysiv(self):
+        """1.5.6: прізвища суддів після резолютивної частини відрізаються, решта тексту — ні."""
+        t = "1. Dismisses the action; 2. Orders the Commission to pay the costs."
+        for pidpys in ("Frimodt Nielsen Dehousse Collins", "da Silva Passos Reine Truchot", "Pelikánová Jürimäe van der Woude", "R. García-Valdecasas P. Lindh"):
+            self.assertEqual(cjeu.bez_pidpysiv(t + " " + pidpys, "Collins"), t, pidpys)
+        self.assertEqual(cjeu.bez_pidpysiv(t + " Öberg", "Öberg"), t)
+        for z in (t, "", None, "Orders the costs to be borne by Mr. John Smith", "condamne aux dépens de M. Guido Strack.",
+                  t + " Commission", "2. Orders the applicant to pay the costs", "on freedom of movement within the Community. Regulation No 1612/68"):
+            self.assertEqual(cjeu.bez_pidpysiv(z, "Woude"), (z or "").rstrip(), z)
+        self.assertTrue(cjeu.bez_pidpysiv(t[:-1] + " by Fabryka S.A. Costeira Öberg Zilgalvis", "Öberg").endswith("Fabryka S.A."))
 
     def test_nomery_dlia_tekstu(self):
         r = {"sprava": "C-585/18", "spravy": "|C-585/18|C-624/18|C-625/18|"}
