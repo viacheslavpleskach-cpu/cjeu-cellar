@@ -13,7 +13,7 @@ Court of Justice of the European Union	Суд\w* справедливості Є
 (?i)good administration|sound administration(?! of justice)	(?i)належн\w+ (?:управління\b|урядуванн|адмініструванн)	належне врядування
 (?i)undertakings? in difficulty	(?i)скрутн\w+ становищ	підприємство, що має труднощі
 (?i)sincere cooperation	(?i)\bщир\w+ співпрац	лояльна співпраця
-(?i)economic activit	(?i)господарськ\w+ діяльн	економічна діяльність
+(?i)economic activit	(?i)\bгосподарськ\w+ діяльн	економічна діяльність
 OLAF|Anti-Fraud	(?i)європейськ\w+ (?:офіс|бюро боротьби)	Європейське бюро з боротьби з шахрайством (OLAF)
 (?i)in absentia	in absentia	заочно, заочний
 (?i)non-refoulement	(?i)неповернен	невислання
