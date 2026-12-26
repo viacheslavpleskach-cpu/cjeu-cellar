@@ -22,6 +22,8 @@
         (pamiat_perekladu/makrosy.tsv: @Agdpr тощо), «must be interpreted as meaning that» — MBI
   python3 -I cellar/pereklad.py zlyty p.jsonl p_ua.txt [--popry 164]
         p_ua.txt — рядки «N|переклад» з тими самими макросами і СТТ («слід тлумачити так, що»); перевіряє й додає;
+        повторювані звороти: рядок «=RU|Рамкової угоди про строкову роботу…» — далі в порції $RU; постійні ($EUR, $GC,
+        $EPR, $NZ, $KC…) — pamiat_perekladu/skorochennia.tsv; невідоме скорочення зупиняє команду, нічого не записавши;
         --popry — номери, які додати попри зауваження (після ручної перевірки)
   python3 -I cellar/pereklad.py dodaty ch_ua.jsonl     перевірити переклади ({"o","u","t": "w"|"r"}) і додати в пам'ять
   python3 -I cellar/pereklad.py perevirka [--riznobii]   уся пам'ять: лапки, пробіли, повтори слів, мішані абетки, залишки макросів
@@ -40,7 +42,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.3.0'
+VERSIIA = '1.4.0'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -1001,8 +1003,31 @@ def _daty(t, mis):
     return collections.Counter((d.replace('1er', '1'), mis.index(m) % 12, y) for d, m, y in re.findall(r'(\d{1,2}|1er) (' + '|'.join(mis) + r') (\d{4})', t))
 
 
+_NOMER = r'\d+[a-z]*'
+_TA = r'(?:, | і | та | або |, а також |–)'
+_DALI = rf'(?:{_TA}(?:підпункт\w* (?:«[a-z]»(?:, | і | та |–)?)+ )?(?:пункт\w* )?{_NOMER})*'          # «… 1 і підпункт «a» пункту 3 статті …»
+_RIAD = rf'(?:{_NOMER}(?:\([a-z]+\))?{_TA})*'
+# «Article 6(1)(c)» і «article 6, paragraphe 1, sous c)»; з переліку («Article 6(1) and (3)») — перший пункт; «7 bis» не береться
+_POSYLANNIA = (re.compile(rf'\bArticle ({_NOMER})\(({_NOMER})\)(?:\(([a-z])\))?'),
+               re.compile(rf"\barticle ({_NOMER}), paragraphe ({_NOMER})(?! (?:bis|ter|quater)\b)(?:, sous ([a-z])\))?"))
+
+
+def posylannia(o, u):
+    """Посилання оригіналу на пункт статті, яких у перекладі немає: ['6(1)(c)'] — переставлені чи загублені номери."""
+    nema, o = [], re.sub(r'\b1 ?er\b', '1', o)
+    for st, pu, lit in sorted({m for r in _POSYLANNIA for m in r.findall(o)}):
+        zraz = (rf'\bпункт\w* {_RIAD}{pu}\b{_DALI}'
+                rf' (?:її |його |цієї |цієї самої |цього )?(?:статті|статей) {_RIAD}{st}\b')
+        for m in re.finditer(zraz, u, re.I):
+            if not lit or re.search(rf'«{lit}»|\({lit}\)|«[a-z]»–«[a-z]»', u[max(0, m.start() - 90):m.start() + 1]):
+                break
+        else:
+            nema.append(f'{st}({pu})' + (f'({lit})' if lit else ''))
+    return nema
+
+
 def perevirka(o, u, typ):
-    """Зауваження до перекладу: числа, дати, номери справ, ECLI, напрям висновку, довжина, російські літери."""
+    """Зауваження до перекладу: числа, дати, посилання на статті, номери справ, ECLI, напрям висновку, довжина, російські літери."""
     o = re.sub(r'\bnot, (?:however|as such|in themselves|in itself),? preclude', 'not preclude', o).replace('nothing precludes', 'nothing prevents')
     o = re.sub(r'\b1 er\b', '1er', o)         # «1 er octobre» — верхній індекс, відірваний у джерелі
     o = re.sub(r'(?<=\d)°(?=[a-zéû]{3})', ' ', o)     # «8°novembre 2019» — збій пробілу в джерелі
@@ -1011,6 +1036,8 @@ def perevirka(o, u, typ):
         z.append(f'числа: {dict(_chysla(o) - _chysla(u))} / {dict(_chysla(u) - _chysla(o))}')
     if _daty(o, _EN + _FR) != _daty(u, _MIS):
         z.append('дати')
+    if posylannia(o, u):
+        z.append('посилання на статті: ' + ', '.join(posylannia(o, u)))
     akty = lambda t: collections.Counter(re.findall(r'\b(?:[CTF]-\d+/\d+|EU:[CTF]:\d+:\d+|\d+/\d+)', t.replace('\u2011', '-').replace('\u2010', '-')))
     if akty(o) != akty(u):
         z.append('номери актів чи справ')
@@ -1114,6 +1141,43 @@ def komy(t, mk):
     return t
 
 
+def skorochennia(teka=TEKA):
+    """Постійні скорочення зворотів: {'EUR': 'Відомства … (EUIPO)'} — у перекладі порції пишуть $EUR."""
+    f = os.path.join(teka, 'skorochennia.tsv')
+    if not os.path.exists(f):
+        return {}
+    with open(f, encoding='utf-8') as h:
+        return {k.lstrip('$'): v for k, v in (x.rstrip('\n').split('\t') for x in h if x.strip() and x[0] != '#')}
+
+
+def rozkryty(riadky, postiini=None):
+    """Рядки перекладу порції → [(номер, текст)]: вилучає означення «=X|зворот» і розкриває $X (довші назви — першими)."""
+    d, teksty = dict(skorochennia() if postiini is None else postiini), []
+    vlasni = set()
+    for r in riadky:
+        r = r.rstrip('\n')
+        if r.startswith('='):
+            k, _, v = r[1:].partition('|')
+            if not re.fullmatch(r'[A-Z][A-Z0-9]*', k) or not v.strip() or k in vlasni:
+                raise SystemExit(f'хибне чи повторне означення скорочення: {r[:60]}')
+            vlasni.add(k)
+            d[k] = v.strip()
+        elif r.strip():
+            n, _, t = r.partition('|')
+            teksty.append((int(n), t.strip()))
+    zraz = re.compile(r'\$(' + '|'.join(sorted(d, key=len, reverse=True)) + ')') if d else None
+    vyhid = []
+    for n, t in teksty:
+        for _ in range(4):                       # означення може містити інше скорочення
+            if zraz:
+                t = zraz.sub(lambda m: d[m.group(1)], t)
+        m = re.search(r'\$[A-Z]\w*', t)
+        if m:
+            raise SystemExit(f'невідоме скорочення {m.group(0)} у рядку {n}')
+        vyhid.append((n, t))
+    return vyhid
+
+
 def rozhornuty(t, mk):
     t = t.replace('СТТ', 'слід тлумачити так, що')
     for k, _, u in sorted(mk, key=lambda m: -len(m[0])):
@@ -1158,10 +1222,8 @@ def cmd_zlyty(a):
         od = [json.loads(x) for x in f]
     ua, popry = {}, {int(x) for x in a.popry.split(',') if x}
     with open(a.pereklad, encoding='utf-8') as f:
-        for r in f:
-            if r.strip():
-                n, _, t = r.rstrip('\n').partition('|')
-                ua[int(n)] = rozhornuty(t.strip(), mk)
+        for n, t in rozkryty(f):
+            ua[n] = rozhornuty(t, mk)
     for n, u in ua.items():
         x = od[n - 1]
         z = perevirka(x['o'], u, x['t'])
@@ -1202,7 +1264,7 @@ def zauvazhennia(o, u, term):
         z.append('пробіли')
     if re.search(r'\b([^\W\d]{3,}) \1\b', u):
         z.append('повтор слова')
-    if re.search(r'статт[юі] 47 статті|@[A-Z]|\bСТТ\b|\bMBI\b', u):
+    if re.search(r'статт[юі] 47 статті|@[A-Z]|\$[A-Z]|\bСТТ\b|\bMBI\b', u):
         z.append('макрос')
     if re.search(r'[а-яіїєґ][a-z]|[a-z][а-яіїєґ]', u, re.I):
         z.append('мішані абетки')

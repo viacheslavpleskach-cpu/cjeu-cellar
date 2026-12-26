@@ -106,6 +106,30 @@ class Pereklad(unittest.TestCase):
         self.assertIn('на додану вартість, статтю', p.rozhornuty('Статтю 2 Директиви @Apdv, статтю 3 і', mk))
         self.assertIn('без громадянства, слід', p.rozhornuty('Статтю 2 Регламенту @Adub, СТТ вона', mk))   # незакритий зворот
 
+    def test_posylannia(self):
+        o = 'Article 6(1)(c) and Article 5(2) of Directive 2016/343 apply.'
+        self.assertEqual(p.posylannia(o, 'Підпункт «c» пункту 1 статті 6 і пункт 2 статті 5 Директиви 2016/343 застосовуються.'), [])
+        self.assertEqual(p.posylannia(o, 'Підпункт «c» пункту 2 статті 6 і пункт 1 статті 5 Директиви 2016/343 застосовуються.'), ['5(2)', '6(1)(c)'])
+        self.assertEqual(p.posylannia(o, 'Підпункт «b» пункту 1 статті 6 і пункт 2 статті 5 Директиви 2016/343 застосовуються.'), ['6(1)(c)'])
+        self.assertEqual(p.posylannia('Article 1(6) TEU', 'Пункт 1 статті 6 ДЄС'), ['1(6)'])
+        for x, u in (('L’article 7, paragraphe 1, sous b), et paragraphe 4', 'Підпункт «b» пункту 1 і пункт 4 статті 7'),
+                     ('L’article 31, paragraphe 7 bis,', 'Пункт 7a статті 31'),
+                     ('Article 2(2)(a) and (b) and Article 4(1)', 'Підпункти «a» і «b» пункту 2 статті 2 і пункт 1 статті 4'),
+                     ('Article 29(1) and (3)(a)', 'Пункт 1 і підпункт «a» пункту 3 статті 29'),
+                     ('l’article 1 er, paragraphe 5, sous d)', 'підпункт «d» пункту 5 статті 1'),
+                     ('Article 1(3)(i) applies', 'Підпункт (i) пункту 3 статті 1 застосовується')):
+            self.assertEqual(p.posylannia(x, u), [], x)
+
+    def test_skorochennia(self):
+        st = p.skorochennia()
+        self.assertIn('EPR', st)
+        r = p.rozkryty(['=RU|Рамкової угоди $EPR\n', '=R|рішення\n', '\n', '2|Клаузула 5 $RU і $R\n', '1|$KC\n'], {'EPR': 'Парламенту', 'KC': 'суд'})
+        self.assertEqual(r, [(2, 'Клаузула 5 Рамкової угоди Парламенту і рішення'), (1, 'суд')])
+        for pohano in (['1|Стаття $XYZ'], ['=RU|а', '=RU|б', '1|$RU'], ['=ru|а'], ['=RU|']):
+            with self.assertRaises(SystemExit, msg=pohano):
+                p.rozkryty(pohano, {})
+        self.assertEqual(p.zauvazhennia('State aid', 'Допомога $EPR', []), ['макрос'])
+
     def test_zauvazhennia(self):
         term = p.terminy()
         self.assertGreater(len(term), 5)
