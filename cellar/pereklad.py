@@ -708,6 +708,7 @@ def _daty(t, mis):
 
 def perevirka(o, u, typ):
     """Зауваження до перекладу: числа, дати, номери справ, ECLI, напрям висновку, довжина, російські літери."""
+    o = re.sub(r'\b1 er\b', '1er', o)         # «1 er octobre» — верхній індекс, відірваний у джерелі
     z = []
     if _chysla(o) != _chysla(u):
         z.append(f'числа: {dict(_chysla(o) - _chysla(u))} / {dict(_chysla(u) - _chysla(o))}')
