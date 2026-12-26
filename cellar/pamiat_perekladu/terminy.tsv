@@ -19,3 +19,5 @@ OLAF|Anti-Fraud	(?i)європейськ\w+ (?:офіс|бюро боротьб�
 (?i)non-refoulement	(?i)неповернен	невислання
 (?i)figurative|marque\b.*figurative	(?i)бразотворч	зображувальна торговельна марка
 Articles? \d+(?:\(\d+\))? EC\b(?! \d)	стат\w+ [\d, і]+\[?Д[ЄЕ]С\b	Договору про ЄС (ДЄС — лише для TEU)
+(?i)overriding (?:reason|requirement)|raisons? impérieuses?	(?i)нагальн\w+ (?:потреб|причин|підстав)	імперативна підстава суспільного інтересу
+(?i)\blump sum|somme forfaitaire	(?i)одноразов	паушальна сума
