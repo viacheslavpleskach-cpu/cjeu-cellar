@@ -10,7 +10,8 @@
   pamiat_perekladu/terminy.tsv  — вираз в оригіналі <TAB> небажаний варіант (регулярні вирази) <TAB> потрібний варіант;
   pamiat_perekladu/perevireno.txt — оригінали, переклад яких додано попри зауваження після ручної перевірки (--popry);
   pamiat_perekladu/nazvy.tsv    — сторони <TAB> українською (лише коли правила нижче дають не те).
-Типові пункти (відхилення позову чи апеляції, судові витрати, скасування рішень) і назви сторін перекладають правила
+Типові пункти (відхилення позову чи апеляції, судові витрати, скасування рішень), назви сторін і торговельні марки
+(«Application for the EU word mark X») перекладають правила
 цього файла. Правило: якщо бракує хоча б одного фрагмента чи пункту, поле не перекладається зовсім — без суміші мов.
 
 Команди:
@@ -39,7 +40,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.2.0'
+VERSIIA = '1.3.0'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -121,7 +122,7 @@ def _storony():
     dod('Європейський комітет регіонів', 'Європейського комітету регіонів', 'European Committee of the Regions', 'Comité européen des régions')
     dod('Європейський економічний і соціальний комітет', 'Європейського економічного і соціального комітету', 'European Economic and Social Committee',
         'Comité économique et social européen')
-    dod('Європейська рахункова палата', 'Європейської рахункової палати', 'European Court of Auditors', 'Cour des comptes européenne')
+    dod('Європейська рахункова палата', 'Європейської рахункової палати', 'European Court of Auditors', 'Cour des comptes européenne', 'Cour des comptes', 'Court of Auditors')
     dod('Європейський інспектор із захисту даних', 'Європейського інспектора із захисту даних', 'European Data Protection Supervisor',
         'European Data Protection Supervisor (EDPS)', 'Contrôleur européen de la protection des données')
     dod('Європейський омбудсман', 'Європейського омбудсмана', 'European Ombudsman', 'Médiateur européen')
@@ -152,6 +153,36 @@ def _storony():
              ('European Food Safety Authority', 'European Food Safety Authority (EFSA)', 'EFSA', 'Autorité européenne de sécurité des aliments', 'Autorité européenne de sécurité des aliments (EFSA)')),
             ('Європейський банківський орган (EBA)', 'Європейського банківського органу (EBA)',
              ('European Banking Authority', 'European Banking Authority (EBA)', 'EBA', 'Autorité bancaire européenne', 'Autorité bancaire européenne (ABE)')),
+            ('Європейське виконавче агентство з питань освіти та культури (EACEA)', 'Європейського виконавчого агентства з питань освіти та культури (EACEA)',
+             ('European Education and Culture Executive Agency', 'European Education and Culture Executive Agency (EACEA)', 'EACEA', "Agence exécutive européenne pour l'éducation et la culture", "Agence exécutive européenne pour l'éducation et la culture (EACEA)")),
+            ('Виконавче агентство Європейської дослідницької ради (ERCEA)', 'Виконавчого агентства Європейської дослідницької ради (ERCEA)',
+             ('European Research Council Executive Agency', 'European Research Council Executive Agency (ERCEA)', 'ERCEA', 'Agence exécutive du Conseil européen de la recherche', 'Agence exécutive du Conseil européen de la recherche (ERCEA)')),
+            ('Європейське виконавче агентство з досліджень (REA)', 'Європейського виконавчого агентства з досліджень (REA)',
+             ('European Research Executive Agency', 'European Research Executive Agency (REA)', 'REA', 'Agence exécutive européenne pour la recherche', 'Agence exécutive européenne pour la recherche (REA)')),
+            ('Європейське виконавче агентство з клімату, інфраструктури та довкілля (CINEA)', 'Європейського виконавчого агентства з клімату, інфраструктури та довкілля (CINEA)',
+             ('European Climate, Infrastructure and Environment Executive Agency', 'European Climate, Infrastructure and Environment Executive Agency (CINEA)', 'CINEA')),
+            ('Європейський центр розвитку професійної підготовки (Cedefop)', 'Європейського центру розвитку професійної підготовки (Cedefop)',
+             ('European Centre for the Development of Vocational Training', 'European Centre for the Development of Vocational Training (Cedefop)', 'Cedefop')),
+            ('Агентство Європейського Союзу з космічної програми (EUSPA)', 'Агентства Європейського Союзу з космічної програми (EUSPA)',
+             ('European Union Agency for the Space Programme', 'European Union Agency for the Space Programme (EUSPA)', 'EUSPA', "Agence de l'Union européenne pour le programme spatial", "Agence de l'Union européenne pour le programme spatial (EUSPA)")),
+            ('Агентство Європейського Союзу з питань притулку (EUAA)', 'Агентства Європейського Союзу з питань притулку (EUAA)',
+             ('European Union Agency for Asylum', 'European Union Agency for Asylum (EUAA)', 'EUAA', "Agence de l'Union européenne pour l'asile", "Agence de l'Union européenne pour l'asile (AUEA)")),
+            ('Європейський офіс підтримки у сфері притулку (EASO)', 'Європейського офісу підтримки у сфері притулку (EASO)',
+             ('European Asylum Support Office', 'European Asylum Support Office (EASO)', 'EASO')),
+            ('Європейський орган з цінних паперів і ринків (ESMA)', 'Європейського органу з цінних паперів і ринків (ESMA)',
+             ('European Securities and Markets Authority', 'European Securities and Markets Authority (ESMA)', 'ESMA')),
+            ('Європейський орган страхування і пенсійного забезпечення (EIOPA)', 'Європейського органу страхування і пенсійного забезпечення (EIOPA)',
+             ('European Insurance and Occupational Pensions Authority', 'European Insurance and Occupational Pensions Authority (EIOPA)', 'EIOPA')),
+            ('Агентство Європейського Союзу зі співробітництва у сфері кримінального правосуддя (Євроюст)', 'Агентства Європейського Союзу зі співробітництва у сфері кримінального правосуддя (Євроюсту)',
+             ('European Union Agency for Criminal Justice Cooperation', 'European Union Agency for Criminal Justice Cooperation (Eurojust)', 'Eurojust')),
+            ('Європейське агентство з морської безпеки (EMSA)', 'Європейського агентства з морської безпеки (EMSA)',
+             ('European Maritime Safety Agency', 'European Maritime Safety Agency (EMSA)', 'EMSA')),
+            ('Європейське агентство з довкілля (EEA)', 'Європейського агентства з довкілля (EEA)', ('European Environment Agency', 'European Environment Agency (EEA)')),
+            ('Європейський інвестиційний фонд (EIF)', 'Європейського інвестиційного фонду (EIF)', ('European Investment Fund', 'European Investment Fund (EIF)', 'EIF', "Fonds européen d'investissement", "Fonds européen d'investissement (FEI)")),
+            ('Європейський фонд з поліпшення умов життя і праці (Eurofound)', 'Європейського фонду з поліпшення умов життя і праці (Eurofound)',
+             ('European Foundation for the Improvement of Living and Working Conditions', 'European Foundation for the Improvement of Living and Working Conditions (Eurofound)', 'Eurofound')),
+            ('Європейське агентство з контролю за рибальством (EFCA)', 'Європейського агентства з контролю за рибальством (EFCA)',
+             ('European Fisheries Control Agency', 'European Fisheries Control Agency (EFCA)', 'EFCA')),
             ('Управління сортів рослин Співтовариства (CPVO)', 'Управління сортів рослин Співтовариства (CPVO)',
              ('Community Plant Variety Office', 'Community Plant Variety Office (CPVO)', 'CPVO', 'Office communautaire des variétés végétales', 'Office communautaire des variétés végétales (OCVV)'))):
         dod(ua1, ua2, *kl)
@@ -226,13 +257,22 @@ def perelik(t):
     """Поділ переліку сторін. Непевне «and» усередині назви компанії — без поділу (повертає None, коли не ясно)."""
     t = t.strip().rstrip(',')
     zakhyst = {}
+    for m in list(re.finditer(r'\([^()]*,[^()]*\)', t))[::-1]:       # кома в дужках не ділить перелік
+        zakhyst[f'\x01{len(zakhyst)}\x02'] = m.group(0)
+        t = t[:m.start()] + f'\x01{len(zakhyst) - 1}\x02' + t[m.end():]
     for k in sorted((k for k in STORONY if ' and ' in k or ' et ' in k), key=len, reverse=True):
         for m in list(re.finditer(re.escape(k), t.replace('\u2019', "'"), re.I))[::-1]:
             kl = f'\x01{len(zakhyst)}\x02'
             zakhyst[kl] = t[m.start():m.end()]
             t = t[:m.start()] + kl + t[m.end():]
     ch = [x for x in re.split(r',? as well as |,? ainsi que |, and |, et |, (?!(?:' + _FORMA + r'|S\.|SLU|SRL|SAU|Lda|Unipessoal|Aktien|Kommandit|National Association|Magyarország|L\.P|e\.\s?V|a\. ?s|spol|akc|kom)(?=$|[\s,.;)]))| and (?=the |Mr |Ms |Mrs |\x01)| et (?=la |le |les |l[\'\u2019]|M\. |Mme |\x01)', t) if x and x.strip()]
-    out = []
+    zlyti = []                 # «Medis, farmacevtska družba, d.o.o.» — одна назва
+    for x in ch:
+        if zlyti and re.match(r"(?!the |la |le |les |l['\u2019]|e\.)[a-z\u00df-\u00ff][^\W\d_A-Z]+(?: [^\W\d_A-Z]+)*(?=$|,|\.)", x.strip()):
+            zlyti[-1] += ', ' + x.strip()
+        else:
+            zlyti.append(x)
+    ch, out = zlyti, []
     for x in ch:
         if re.search(r' (?:and|et) ', x):
             a = re.split(r' (?:and|et) ', x)
@@ -366,7 +406,8 @@ def shablon(p):
 
 def _odyn(t):
     k = t[-1] if t[-1:] in '.;' else ''
-    u = _shablon(t.rstrip('.; ') + ('.' if re.search(r'(?:' + _FORMA + r')\.?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else ''))
+    x = t.rstrip('.; ') + ('.' if re.search(r'(?:' + _FORMA + r')\.?[;.]?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else '')
+    u = _shablon(x) or vytraty_ua(x)
     return u.rstrip('.') + k if u and k == '.' else u + k if u else None
 
 
@@ -470,6 +511,164 @@ def _shablon(t):
             return f"Преюдиційне звернення {m.group(1)}, подане рішенням від {data_ua(*m.group(2, 3, 4))}, є неприйнятним"
     return None
 
+# ---------- судові витрати з частками, застереженнями і назвами установ (коли правила вище не спрацювали) ----------
+_CHASTKY = {'half': ('половину', 1), 'one half': ('половину', 1), 'a half': ('половину', 1), 'one-half': ('половину', 1), 'la moitié': ('половину', 1), 'a third': ('третину', 1), 'one third': ('третину', 1),
+            'one-third': ('третину', 1), 'un tiers': ('третину', 1), 'le tiers': ('третину', 1), 'two thirds': ('дві третини', 1), 'two-thirds': ('дві третини', 1), 'deux tiers': ('дві третини', 1),
+            'les deux tiers': ('дві третини', 1), 'one quarter': ('чверть', 1), 'a quarter': ('чверть', 1), 'one-quarter': ('чверть', 1), 'un quart': ('чверть', 1), 'le quart': ('чверть', 1),
+            'three quarters': ('три чверті', 1), 'three-quarters': ('три чверті', 1), 'trois quarts': ('три чверті', 1), 'les trois quarts': ('три чверті', 1), 'one fifth': ("п'яту частину", 1),
+            'one-fifth': ("п'яту частину", 1), 'un cinquième': ("п'яту частину", 1), 'two fifths': ("дві п'ятих", 1), 'two-fifths': ("дві п'ятих", 1), 'deux cinquièmes': ("дві п'ятих", 1), 'three fifths': ("три п'ятих", 1), 'three-fifths': ("три п'ятих", 1),
+            'trois cinquièmes': ("три п'ятих", 1), 'four fifths': ("чотири п'ятих", 1), 'four-fifths': ("чотири п'ятих", 1), 'quatre cinquièmes': ("чотири п'ятих", 1), 'one tenth': ('десяту частину', 1),
+            'one-tenth': ('десяту частину', 1), 'un dixième': ('десяту частину', 1), 'nine tenths': ("дев'ять десятих", 1), 'neuf dixièmes': ("дев'ять десятих", 1), 'all': ('усі', 0)}
+_CH = r"(?:(?P<%s>" + '|'.join(sorted(_CHASTKY, key=len, reverse=True)) + r") (?:of |de |des )?)?"
+_KHVOSTY = (
+    (r"(?:both )?(?:incurred )?(?:relating )?(?:both )?(?:in|to|at|for) (?:the )?(?:proceedings at )?first instance and (?:on|in|to) (?:the )?(?:present )?appeal(?: proceedings)?", "у провадженні в першій інстанції та апеляційному провадженні"),
+    (r"both (?:in the proceedings )?at first instance and (?:on|in the|in the present) appeal(?: proceedings)?", "у провадженні в першій інстанції та апеляційному провадженні"),
+    (r"in the present appeal and in the proceedings at first instance", "у цьому апеляційному провадженні та у провадженні в першій інстанції"),
+    (r"in relation to the proceedings at first instance and to the appeal proceedings|relating both to the proceedings at first instance and (?:to|on) (?:the )?appeal(?: proceedings)?|relating to the proceedings at first instance and (?:to|on) (?:the )?appeal(?: proceedings)?", "у провадженні в першій інстанції та апеляційному провадженні"),
+    (r"(?:incurred )?(?:in|for the purposes of|relating to|in relation to|in connection with|in the course of|during|before|in the context of) (?:the )?(?:present )?(?:proceedings |main action |action )?(?:before |at )?(?:the )?(?:proceedings )?(?:before )?the (?:General )?Court", None),
+    (r"dans le cadre de la procédure devant le Tribunal|(?:aux fins|au cours|dans le cadre) de la procédure devant le Tribunal|afférents à la procédure devant le Tribunal|devant le Tribunal", "у провадженні в Загальному суді"),
+    (r"(?:(?:incurred )?(?:in (?:relation to|connection with|the context of|respect of)|relating to|for the purposes of|in|on) (?:the )?(?:present |main )?(?:appeal proceedings|appeal|proceedings on appeal)|aux fins (?:du|du présent) pourvoi|dans le cadre du (?:présent )?pourvoi|afférents au (?:présent )?pourvoi)", "в апеляційному провадженні"),
+    (r"(?:in|relating to|in relation to|in respect of|of) the cross-appeals?|afférents au pourvoi incident", "у зв'язку із зустрічною апеляцією"),
+    (r"(?:incurred )?(?:relating to|in relation to|in|in connection with) (?:the )?proceedings at first instance|(?:incurred )?at first instance|afférents à la procédure de première instance", "у провадженні в першій інстанції"),
+    (r"(?:in|relating to|in relation to|for the purposes of|in connection with|of|in the context of) (?:the )?(?:present|these) proceedings|de la présente procédure|afférents à la présente (?:procédure|instance)|dans le cadre de la présente (?:procédure|instance)|de la présente instance", "у цьому провадженні"),
+    (r"in the main action|(?:in|in the context of|relating to) the main proceedings", "в основному провадженні"), (r"(?:in|in relation to|relating to) the cross-claim", "у зв'язку із зустрічним позовом"),
+    (r"(?:in|relating to) the present action", "у цьому провадженні"),
+    (r"(?:incurred )?(?:in|relating to|in relation to|in connection with|in respect of) Cases? (?P<spr>[CTF]-\d+/\d+(?: [A-Z]+)*(?:(?:, | and |, and )[CTF]-\d+/\d+(?: [A-Z]+)*)*)", 'SPR'),
+    (r"(?:afférents à|dans) (?:l'affaire|les affaires) (?P<spr>[CTF]-\d+/\d+(?: [A-Z]+)*(?:(?:, | et )[CTF]-\d+/\d+(?: [A-Z]+)*)*)", 'SPR'))
+_ZOKREMA = (
+    (r",? including (?:those|the costs|the necessary costs|those necessarily|the costs necessarily|the expenses necessarily)(?: which (?:it|he|she|they|the latter party))? ?(?:necessarily )?(?:incurred )?(?:by \w+ )?(?:relating to|in relation to|of|in connection with|in|for the purposes of|in respect of|concerning) (?:the )?(?:proceedings for interim (?:measures|relief)|interim proceedings|interlocutory proceedings|application for interim measures|interim measures proceedings)(?: before the (?:General )?Court)?",
+     "зокрема пов'язані з провадженням щодо тимчасових заходів"),
+    (r",? (?:y compris|en ce compris) (?:ceux|les dépens|aux dépens)(?: exposés)? (?:afférents à|relatifs à|exposés dans le cadre de|dans le cadre de|liés à|de) la procédure (?:de|en) référé(?: dans l'affaire (?P<spr>T-\d+/\d+ R))?",
+     "зокрема пов'язані з провадженням щодо тимчасових заходів"),
+    (r",? including (?:those|the costs|the necessary costs|the costs necessarily|the expenses necessarily|the indispensable costs)(?: which (?:it|he|she|they|the latter party))?,? ?(?:necessarily )?(?:incurred )?(?:by \w+ )?(?:for the purposes of the proceedings before|in the proceedings before|before|in respect of the proceedings before|for the purposes of the appeal proceedings before|for the purposes of proceedings before) the (?:\w+ )?Boards? of Appeal(?: of (?:EUIPO|the European Union Intellectual Property Office(?: \(EUIPO\))?))?",
+     "зокрема понесені в провадженні в апеляційній раді EUIPO"),
+    (r",? (?:y compris|en ce compris) (?:ceux|aux dépens|les dépens|les frais|aux frais)(?: indispensables)?(?: exposés)?(?: par (?:celle-ci|celui-ci|cette dernière))? (?:aux fins de la|au cours de la|dans la|dans le cadre de la) procédure devant (?:la|une) (?:\w+ )?chambre de recours(?: de l'EUIPO)?",
+     "зокрема понесені в провадженні в апеляційній раді EUIPO"))
+_NE_NAZVA = re.compile(r"\b(?:in|before|including|relating|relation|incurred|proceedings|costs|appeals?|Cases?|which|respect|purposes?|connection|context|that|respectively|each|half|third|thirds|quarters?|"
+                       r"bear|pay|to|on|as|well|own|by|with|dépens|procédure|affaires?|frais|exposés|chacune?|ainsi|que|outre|dans|afférents|supporter|incident|principal|moitié|tiers|dont|whose|annex|annexe|"
+                       r"jointly|severally|solidairement|solidarité|tandis|while|are|is|sont|est|\w+aient|parties|requérante?s?|applicants?|interveners?)\b")
+
+
+def _nazvy_vilno(t, odna, v, fr=False):
+    """Перелік сторін без суворої перевірки на загальні слова; odna=True — точно одна сторона («its own costs»)."""
+    a = imena(t, v)
+    if a and (not odna or a[1] == 1) and (fr or not re.search(r"(?:^|, |and )(?:La |Le |Les |L')", t)):
+        return a
+    if _NE_NAZVA.search(re.sub(r'\([^)]*\)', '', t)) or not re.match(r"(?:the |la |le |les |l')?[\w'\"\u201c\u201e\u00ab\u2018]", t.strip()) or len(t) > 900:
+        return None
+    if odna is None and re.search(r' (?:and|et) ', t):
+        return None
+    ch = [t] if odna else perelik(t)
+    if ch is None:
+        ch = perelik(re.sub(r' (?:and|et) (?=[^,]*$)', ' and the ', t))
+        if ch is None:
+            return None
+    u = []
+    for x in ch:
+        y = _bez_artyklia(x)
+        z = STORONY.get(y.lower())
+        if z:
+            u.append(z[v]); continue
+        if not fr and re.match(r"(?:La|Le|Les) |L'", x):     # в англійському тексті французький артикль — частина назви
+            u.append(x); continue
+        if re.search(r"\b(?:Authority|Agency|Agence|Ministry|Ministère|Supreme|Executive|Undertaking|Entreprise commune|Autorité|Office|Union|Committee|Comité|Court|Mission)\b|, (?:Spain|Italy|Germany|France|Poland|Portugal|Ireland)\)|^(?:Au|En|Dans|Aux|\u00c0|S'agissant) |^(?:Assembl[\u00e9e]e|Conseil) ", y):
+            return None
+        z = imia(x, v)
+        if z is None:
+            if not (re.match(r"[^\W\d_a-z\u00df-\u00ff]|[0-9\"\u201c\u201e\u00ab]|[a-z]+[A-Z]", y) or re.search(r'\s' + _FORMA + r'(?=$|[\s,.])', y)) or re.match(r'(?:M|MM|Mmes|Mr|Ms)\b\.? ', x.strip()):
+                return None
+            z = y
+        u.append(z)
+    return (u[0] if len(u) == 1 else ', '.join(u[:-1]) + ' і ' + u[-1]), 2 if len(u) > 1 else 1
+
+
+def _khvist(t):
+    """Відрізає від кінця речення застереження й уточнення: (решта, українською)."""
+    zok = khv = ''
+    for rx, ua in _ZOKREMA:
+        m = re.search(rx + '$', t)
+        if m:
+            t = t[:m.start()]
+            zok = ', ' + ua + (f" у справі {m.group('spr')}" if 'spr' in m.groupdict() and m.group('spr') else '')
+            break
+    for rx, ua in _KHVOSTY:
+        m = re.search(r',? (?:' + rx + ')$', t)
+        if m:
+            if ua is None:
+                ua = 'у провадженні в Загальному суді' if m.group(0).endswith('General Court') else 'у провадженні в Суді'
+            elif ua == 'SPR':
+                nm = re.sub(r',? (?:and|et) ', ' і ', m.group('spr'))
+                ua = f"у справ{'ах' if len(re.findall(r'[CTF]-', nm)) > 1 else 'і'} {nm}"
+            t, khv = t[:m.start()], ' ' + ua
+            break
+    return t, khv, zok
+
+
+_VL = r"(?:its|his|her|their|ses|leurs)(?: own)?(?: respective)?(?: propres)? (?:costs|dépens)"
+_INSHI = r"(?:the costs|those|costs|les dépens|ceux|dépens)"
+
+
+def vytraty_ua(t):
+    s = re.sub(r'\s+', ' ', t.replace('\u2019', "'")).rstrip('; ')
+    fr = not s.startswith(('Orders', 'Declares'))
+    if s.count(' to bear') > 1 or re.search(r';|\btandis\b|\bwhile\b|\bwhich shall\b|respectively', s):
+        return None
+    s, khv, zok = _khvist(s)
+    m = re.match(r"(?:Orders|Declares that) (?P<a>.+?),? ?(?P<k>each |respectively |are each )?(?:to|shall|is to|are to|must) (?P<k2>each )?(?P<d>bear|pay)s?,? (?P<p>.+)$", s) or \
+        re.match(r"(?P<a>.+?),? (?:est condamnée?|sont condamnée?s|supportera|supporteront|supporte|supportent)(?P<k>,? chacune?)?,?(?: (?:à (?P<d>supporter)|aux dépens (?=exposés)))?,? ?(?P<p>.+)$", s)
+    m2 = re.match(r"Orders (?P<a>.+?), in addition to (?:bearing |paying )?(?:its|his|her|their) own costs, to pay (?P<p>.+)$", s)
+    if m2:
+        a, p, k, svoi = m2.group('a'), m2.group('p'), '', True
+    elif m:
+        a, p, k, svoi = m.group('a'), m.group('p').strip(), (m.group('k') or '') + (m.groupdict().get('k2') or ''), None
+        if 'aux dépens' in s and p.startswith('exposés'):
+            p = 'les dépens ' + p
+        if 'aux dépens' in s and p == 'aux dépens':
+            p = 'les dépens'
+    else:
+        return None
+    a, khv_a = re.sub(r',$', '', a), ''
+    odna = None if re.search(r'\b(?:leurs|their)\b', s) is None and not re.search(r'\b(?:its|his|her|ses)\b', s) else not re.search(r'\b(?:leurs|their)\b', s)
+    # форми присудка
+    q = re.sub(r"^(?:,? ?outre |in addition to (?:bearing |paying )?)(" + _VL + r"),? (?:to pay )?", r"\1 and ", p)
+    q = re.sub(r",? in addition to (?:bearing |paying )?(" + _VL + r")$", r" and \1", q)
+    q = re.sub(r"^" + _CH % 'z' + r"(?P<i>" + _INSHI + r")(?P<r>.*?),? (?:and|et)(?: to)?(?: (?:bear|pay))? (?P<v>" + _VL + r")$",
+               lambda x: x.group('v') + ' and ' + (x.group('z') + ' of ' if x.group('z') else '') + x.group('i') + x.group('r'), q)
+    r = re.match(r"(?P<v>" + _CH % 'v1' + _VL + r")?(?:(?P<sp>,? (?:and|et|ainsi que|as well as)(?:,? (?:each )?(?:to |that they )?(?:pay|bear|reimburse))?,?(?: chacune?,?)? )?(?P<i>" + _CH % 'i1' + _INSHI +
+                 r")(?: (?:of|(?:necessarily )?incurred by|exposés par|encourus par|de la|de l'|d'|du|des|de|borne by) ?(?P<o>.+))?)?$", q)
+    if not r or not (r.group('v') or r.group('i')) or (r.group('v') and r.group('i') and not r.group('sp')) or (not r.group('v') and r.group('sp')):
+        return None
+    a = re.sub(r'^MM\. ([^,]+?) et ', r'M. \1 et M. ', a)
+    A = {'each party': ('Кожна сторона', 1), 'the parties': ('Сторони', 2), 'chaque partie': ('Кожна сторона', 1), 'les parties': ('Сторони', 2)}.get(a.lower()) or _nazvy_vilno(a, odna, 0, fr)
+    if not A:
+        return None
+    ch, bag = [], A[1] > 1
+    if svoi:
+        if r.group('v'):
+            return None
+        ch.append('власні судові витрати')
+    if r.group('v'):
+        z = _CHASTKY.get(r.group('v1'))
+        ch.append(f'{z[0]} власних судових витрат' if z and z[1] else 'власні судові витрати')
+    if r.group('i'):
+        z = _CHASTKY.get(r.group('i1'))
+        x = f'{z[0]} судових витрат' if z and z[1] else 'усі судові витрати' if z else 'судові витрати'
+        if r.group('o'):
+            o = re.sub(r",? (?:and|et) (?:by |par |of |de |d')(?=the |la |le |les |l'|[A-Z])", ' and ', re.sub(r", (?:by|par|of) (?=the |la |le |les |l'|[A-Z])", ', ', r.group('o')))
+            B = _nazvy_vilno(o, None, 1, fr)
+            if not B:
+                return None
+            x += ' ' + B[0]
+        elif r.group('v') or r.group('i').endswith(('those', 'ceux')):
+            return None
+        ch.append(x)
+    kozh = bag and (k.strip(' ,') or re.search(r'\beach\b|\bchacune?\b', q)) and len(ch) > 1 and re.match(r'половин|трет|дв[іа]|чверт|три|чотири|дес|дев|п\'ят', ch[1])
+    dies = 'несуть' if bag else 'несе'
+    if not r.group('v') and not svoi and r.group('o'):
+        dies = 'відшкодовують' if bag else 'відшкодовує'
+    u = f"{A[0]} {dies} {ch[0]}" + (f" та{' кожна сторона \u2013' if kozh else ''} {ch[1]}" if len(ch) > 1 else '') + khv + zok
+    return u
+
 
 # ---------- посилання на акти й статті у ключових словах ----------
 _AKT = re.compile(r"(?:(?P<org>Council|Commission) )?(?P<vyd>(?:Implementing |Delegated |Framework )?(?:Regulation|Directive|Decision|Recommendation))s? "
@@ -571,6 +770,97 @@ def posylannia_ua(t):
         r1 = _z(out)
     r1 = r1[:1].upper() + r1[1:]
     return r1 + (' ' + r if akt else '')
+
+# ---------- торговельні марки у ключових словах ----------
+_KRAINY_PR = {'Austrian': 'австрійськ', 'Benelux': 'Бенілюксу', 'British': 'британськ', 'Bulgarian': 'болгарськ', 'Croatian': 'хорватськ', 'Cypriot': 'кіпрськ', 'Czech': 'чеськ',
+              'Danish': 'данськ', 'Dutch': 'нідерландськ', 'Estonian': 'естонськ', 'Finnish': 'фінськ', 'French': 'французьк', 'German': 'німецьк', 'Greek': 'грецьк',
+              'Hungarian': 'угорськ', 'Irish': 'ірландськ', 'Italian': 'італійськ', 'Latvian': 'латвійськ', 'Lithuanian': 'литовськ', 'Polish': 'польськ',
+              'Portuguese': 'португальськ', 'Romanian': 'румунськ', 'Slovak': 'словацьк', 'Slovenian': 'словенськ', 'Spanish': 'іспанськ', 'Swedish': 'шведськ',
+              'national': 'національн', 'international': 'міжнародн', 'collective': 'колективн', 'certification': 'сертифікаційн'}
+_VYDY_M = {'word': 'словесн', 'figurative': 'зображувальн', 'three-dimensional': 'тривимірн', '3D': 'тривимірн', 'position': 'позиційн', 'verbale': 'словесн', 'figurative_fr': 'зображувальн',
+           'tridimensionnelle': 'тривимірн', 'nationale': 'національн', 'internationale': 'міжнародн'}
+_ZAK = {'n': ('а', 'і'), 'r': ('ої', 'их'), 'z': ('у', 'і')}
+_MARKA = {'n': ('торговельна марка', 'торговельні марки'), 'r': ('торговельної марки', 'торговельних марок'), 'z': ('торговельну марку', 'торговельні марки')}
+_NE_IMIA = re.compile(r"(?:representing|consisting|composed|contain\w+|compris\w+|on|of|in|for|by|to|with|without|which|that|belonging|and|or|not|registered|applied|relied|proprietor\w*|applications?|"
+                      r"having|as|law|marks?|claim\w*|filed|at|is|being|status|use|shape|cover\w+|cited|before|after|against|has|from|the|a|an|including|depicting|allegedly|showing|registrations?|infringement|protection|system|"
+                      r"identical|invoked|whose|made|du|de|des|représentant|constituée?|consistant|enregistrée|en|dans|par|à|et|ayant|contenant|non|composée|as an?|also)(?=\s|$)")
+
+
+def _marka(krai, vyd, mn, vidm, ranisha=False):
+    """«EU», «word», множина?, відмінок → «словесна торговельна марка ЄС»."""
+    k = _ZAK[vidm][mn]
+    pr, chyia = [], ''
+    if ranisha:
+        pr.append('раніш' + k)
+    ch = re.split(r' and |, ', krai) if krai else []
+    ost = []
+    for x in ch:
+        if x in ('EU', 'European Union'):
+            ost.append('ЄС')
+        elif x in ('Community',):
+            ost.append('Співтовариства')
+        elif x == 'Benelux':
+            ost.append('Бенілюксу')
+        elif x in _KRAINY_PR:
+            ost.append(_KRAINY_PR[x] + k)
+        else:
+            return None
+    if len(ost) > 1:
+        chyia = f" ({' і '.join(ost)})"
+    elif ost and ost[0][0].isupper():
+        chyia = ' ' + ost[0]
+    elif ost:
+        pr.append(ost[0])
+    if vyd:
+        v = [_VYDY_M[x] + k for x in re.split(r' and ', vyd)]
+        pr.append(' та '.join(v))
+    return ' '.join(pr + [_MARKA[vidm][mn]]) + chyia
+
+
+_KR = r"(?:(?:EU|European Union|Community|" + '|'.join(sorted(_KRAINY_PR)) + r")(?:(?:, | and )(?:EU|European Union|Community|" + '|'.join(sorted(_KRAINY_PR)) + r"))*)"
+_VD = r"(?:(?:word|figurative|three-dimensional|3D|position)(?: and (?:word|figurative|three-dimensional))?)"
+_MARKA_EN = re.compile(r"(?P<z>[Aa]pplications? for (?P<reie>registration of )?(?:the |an? )?|(?P<mizh>[Ii]nternational registrations? of )(?:the |an? )?)?(?P<ran>[Ee]arlier )?"
+                       r"(?:(?P<kr>" + _KR + r") )?(?:(?P<vd>" + _VD + r") )?(?:(?P<kr2>" + _KR + r") )?(?P<tr>trade )?mark(?P<mn>s)? (?P<im>\S.*)$")
+_MARKA_FR = re.compile(r"(?P<z>Demande (?:d'enregistrement (?:de la |d'une )|de ))?(?P<m>[Mm]arque)(?P<mn>s)? (?P<ch>(?:(?:de l'Union européenne|de l'Union|communautaire|nationale|internationale|verbale|figurative|tridimensionnelle|antérieure|Benelux)s? )+)(?P<im>\S.*)$")
+
+
+def marka_ua(t):
+    """«Application for the EU word mark X», «Earlier national figurative mark Y» → українською; описи («representing …») — None."""
+    t = t.strip()
+    m = re.match(r'(.+?) and (earlier .+ marks? .+)$', t)
+    if m:
+        a, b = marka_ua(m.group(1)), marka_ua('E' + m.group(2)[1:])
+        return f'{a} і {b[:1].lower() + b[1:]}' if a and b else None
+    m = _MARKA_EN.match(t[:1].lower() + t[1:] if re.match(r'(?:Word|Figurative|National|International(?! registration)|Three|Position|Collective|Trade)', t) else t)
+    if m:
+        im, mn, typ, kr = m.group('im'), 1 if m.group('mn') else 0, m.group('vd'), m.group('kr') or m.group('kr2')
+        if (m.group('kr') and m.group('kr2')) or _NE_IMIA.match(im) or len(im) > 80 or re.search(r'\bmarks?\b| – ', im):
+            return None
+        if not typ and not re.match(r'[A-Z0-9\u00c0-\u00de]', im) or not (typ or kr or m.group('ran')):
+            return None
+        vidm = 'r' if m.group('reie') or m.group('mizh') else 'z' if m.group('z') else 'n'
+        u = _marka(kr, typ, mn, vidm, bool(m.group('ran')))
+        if not u:
+            return None
+        poch = 'Міжнародна реєстрація ' if m.group('mizh') else 'Заявка на ' + ('реєстрацію ' if m.group('reie') else '') if m.group('z') else ''
+        if mn:
+            im = re.sub(r',? and ', ' і ', im)
+        u = poch + u + ' ' + im
+        return u[:1].upper() + u[1:]
+    m = _MARKA_FR.match(t.replace('\u2019', "'"))
+    if m:
+        im, mn, ch = m.group('im'), 1 if m.group('mn') else 0, m.group('ch')
+        vyd = [x for x in ('word', 'figurative', 'three-dimensional') if {'word': 'verbale', 'figurative': 'figurative', 'three-dimensional': 'tridimensionnelle'}[x] in ch]
+        if not vyd or _NE_IMIA.match(im) or len(im) > 80 or re.search(r'\bmarques?\b| – ', im):
+            return None
+        kr = 'EU' if "l'Union" in ch else 'Community' if 'communautaire' in ch else 'national' if 'nationale' in ch.replace('internationale', '') else 'international' if 'internationale' in ch else 'Benelux' if 'Benelux' in ch else None
+        z = m.group('z')
+        u = _marka(kr, ' and '.join(vyd), mn, 'r' if z and 'enreg' in z else 'z' if z else 'n', 'antérieure' in ch)
+        if mn:
+            im = im.replace(' et ', ' і ')
+        u = ('Заявка на ' + ('реєстрацію ' if 'enreg' in z else '') if z else '') + u + ' ' + im
+        return u[:1].upper() + u[1:]
+    return None
 
 
 def _rodovyi(u):
@@ -677,7 +967,7 @@ class Pamiat:
                     self.punkty[x['o']] = x['u']
 
     def slovo_ua(self, f):
-        return self.slova.get(f) or posylannia_ua(f)
+        return self.slova.get(f) or posylannia_ua(f) or marka_ua(f)
 
     def slova_ua(self, w):
         fr = frahmenty(w)

@@ -17,3 +17,4 @@ Court of Justice of the European Union	Суд\w* справедливості Є
 OLAF|Anti-Fraud	(?i)європейськ\w+ (?:офіс|бюро боротьби)	Європейське бюро з боротьби з шахрайством (OLAF)
 (?i)in absentia	in absentia	заочно, заочний
 (?i)non-refoulement	(?i)неповернен	невислання
+(?i)figurative|marque\b.*figurative	(?i)бразотворч	зображувальна торговельна марка

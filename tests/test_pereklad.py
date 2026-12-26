@@ -55,6 +55,28 @@ class Pereklad(unittest.TestCase):
             u = p.posylannia_ua(t)
             self.assertTrue(u is None or ' – ' not in u, u)                  # тире — роздільник ланцюжка
 
+    def test_torhovelni_marky(self):
+        for o, u in (('Application for the EU word mark NEA', 'Заявка на словесну торговельну марку ЄС NEA'),
+                     ('Earlier national figurative mark kik', 'Раніша національна зображувальна торговельна марка kik'),
+                     ('International registration of the earlier word mark TMC', 'Міжнародна реєстрація ранішої словесної торговельної марки TMC'),
+                     ('Earlier EU word marks MONSTER and MONSTER ENERGY', 'Раніші словесні торговельні марки ЄС MONSTER і MONSTER ENERGY')):
+            self.assertEqual(p.marka_ua(o), u)
+        for o in ('EU figurative mark representing a cross', 'Earlier mark not used', 'EU trade mark proceedings', 'Genuine use of the mark'):
+            self.assertIsNone(p.marka_ua(o), o)                              # описи й загальні вирази — лише з пам'яті
+
+    def test_vytraty(self):
+        for o, u in (('Orders the European Commission, in addition to bearing its own costs, to pay half of the costs incurred by AL.',
+                      'Європейська Комісія несе власні судові витрати та половину судових витрат AL.'),
+                     ('Orders Cathay Pacific Airways to bear one third of its own costs;', 'Cathay Pacific Airways несе третину власних судових витрат;'),
+                     ('Orders EUIPO to pay the costs incurred by Medis, farmacevtska družba, d.o.o.;',
+                      'Відомство Європейського Союзу з інтелектуальної власності (EUIPO) відшкодовує судові витрати Medis, farmacevtska družba, d.o.o.;'),
+                     ('Frontex est condamnée à supporter, outre ses propres dépens, la moitié de ceux exposés par KS.',
+                      'Європейське агентство з прикордонної та берегової охорони (Frontex) несе власні судові витрати та половину судових витрат KS.')):
+            self.assertEqual(p.shablon(o), u)
+        for o in ('Orders European Lotto and Betting ltd. to pay the costs.',               # одна назва чи дві — не ясно
+                  'Declares that the intervener is to bear its own costs.', 'Au titre du recours incident, X SA supportera ses propres dépens.'):
+            self.assertIsNone(p.shablon(o), o)
+
     def test_makrosy(self):
         mk = p.makrosy()
         self.assertGreater(len(mk), 50)
