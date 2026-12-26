@@ -18,3 +18,4 @@ OLAF|Anti-Fraud	(?i)європейськ\w+ (?:офіс|бюро боротьб�
 (?i)in absentia	in absentia	заочно, заочний
 (?i)non-refoulement	(?i)неповернен	невислання
 (?i)figurative|marque\b.*figurative	(?i)бразотворч	зображувальна торговельна марка
+Articles? \d+(?:\(\d+\))? EC\b(?! \d)	стат\w+ [\d, і]+\[?Д[ЄЕ]С\b	Договору про ЄС (ДЄС — лише для TEU)
