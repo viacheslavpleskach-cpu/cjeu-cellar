@@ -40,10 +40,11 @@ class Judex(unittest.TestCase):
             rishennia('62019CJ0791', '2021-07-15', ecli='ECLI:EU:C:2021:596', sprava='C-791/19', sklad='CHAMB_GD_C',
                       provadzhennia='ACTION_FAIL_OBLIG', derzhava='POL', storony='European Commission v Republic of Poland.',
                       kliuchovi_slova='Rule of law – Independence of judges', dopovidach='Prechal', gen_advokat='Tanchev',
-                      rezoliutyvna='On those grounds, the Court hereby…', spravy='|C-791/19|',
+                      rezoliutyvna='On those grounds, the Court hereby rules: X. Lenaerts Prechal Vilaras', spravy='|C-791/19|',
                       haluzi='|sudova_vlada|', znachennia_ua='|3|'),
             rishennia('62018CJ0585', '2019-11-19', sprava='C-585/18', sklad='CHAMB_GD_C', provadzhennia='REFER_PREL',
-                      derzhava='POL|OP_DATPRO', rezoliutyvna='On those grounds…', spravy='|C-585/18|C-624/18|C-625/18|',
+                      derzhava='POL|OP_DATPRO', nazva='Judgment. Requests for a preliminary ruling from the Sąd Najwyższy.',
+                      rezoliutyvna='On those grounds, the Court rules: X. Lenaerts Prechal Vilaras', spravy='|C-585/18|C-624/18|C-625/18|',
                       haluzi='|sudova_vlada|', znachennia_ua='|3|'),
             rishennia('62013TJ0088', '2015-02-05', sprava='T-88/13', sklad='CHAMB_EXTD_02_T', tekst_stan='nema', vytiah=1),
             rishennia('62024TJ0001', '2026-12-10', sprava='T-1/24', tekst_stan='reziume', tekst_mova='fra'),
@@ -84,6 +85,8 @@ class Judex(unittest.TestCase):
         b = r['C-585/18']
         self.assertNotIn('r', b)                           # до 2020 р. — без резолютивної частини
         self.assertEqual(b['ss'], ['C-585/18', 'C-624/18', 'C-625/18'])
+        self.assertEqual((b['zs'], b.get('r')), ('Sąd Najwyższy', None))   # 2019 р. — без резолютивної частини
+        self.assertNotIn('zs', r['C-791/19'])
         self.assertEqual(b['g'], ['POL'])                  # службовий код OP_DATPRO відкинуто
         self.assertEqual(b['i'], 2)                        # два різні рішення посилаються (повтор не рахується)
         self.assertEqual(r['T-88/13']['t'], 'nema')

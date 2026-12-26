@@ -73,6 +73,38 @@ class Dopomizhni(unittest.TestCase):
         self.assertEqual(zbir.spravy_z_nazvy("Judgment#Z v Court#Appeal#Case T-88/13 P.", "62013TJ0088"), "|T-88/13|")
 
 
+class NazvaCellar(unittest.TestCase):
+    """zbir._nazva: ключові слова — ланцюжок після звернення національного суду, а не саме звернення (26.12.2026)."""
+
+    def nazva(self, en, fr=""):
+        return zbir._nazva({"nazva_en": en, "nazva_fr": fr})
+
+    def test_preiudytsiina_sprava(self):
+        n, s, k, m = self.nazva("Judgment of the Court (Sixth Chamber) of 5 May 2022.#A v B – C SA.#Request for a preliminary ruling "
+                                "from the Supremo Tribunal Administrativo.#Reference for a preliminary ruling – Taxation – Rates.#Case C-218/21.")
+        self.assertEqual((s, k, m), ("A v B – C SA.", "Reference for a preliminary ruling – Taxation – Rates.", "eng"))
+        self.assertIn("from the Supremo Tribunal Administrativo.", n)      # суд лишається в пошуку (--slova)
+
+    def test_bez_zvernennia(self):
+        self.assertEqual(self.nazva("Judgment#Commission v Poland.#Failure to fulfil obligations – Rule of law.#Case C-791/19.")[2],
+                         "Failure to fulfil obligations – Rule of law.")
+        self.assertEqual(self.nazva("Judgment#A v B.#Case C-1/60.")[2], "")
+        self.assertEqual(self.nazva("Judgment of 16 July 2009.#Joined Cases C-202/08 P and C-208/08 P.")[1:3], ("", ""))
+
+    def test_opysky_i_tyre_u_dzhereli(self):
+        for z in ("Reuqet for a preliminary ruling from the Tribunalul Olt.", "Rquests for a preliminary ruling from Bundesarbeitsgericht.",
+                  "Requests for a prelimary ruling from the Hoge Raad.", "Reference for a preliminary ruling: Finanzgericht Hamburg - Germany.",
+                  "Demande de décision préjudicielle, introduite par le Conseil d'État."):
+            self.assertEqual(self.nazva(f"J#A v B.#{z}#Taxation – Rates.#Case C-1/20.")[2], "Taxation – Rates.", z)
+        self.assertEqual(self.nazva("J#A v B.#Request for a preliminary ruling from the Apelativen sad - Sofia.#Case C-1/20.")[2], "")
+        self.assertEqual(self.nazva("J#A v B.#Reference for a preliminary ruling – VAT.#Case C-1/20.")[2], "Reference for a preliminary ruling – VAT.")
+
+    def test_null_i_sutnosti_html(self):
+        self.assertEqual(self.nazva("J.#X v Y.#Request for a preliminary ruling from null.#Case C-88/92."), ("J.", "X v Y.", "", "eng"))
+        self.assertEqual(self.nazva("J.#Ministeriet v Fluid A/S&#xd; .#Request for a preliminary ruling from the Vestre Landsret.#Customs – "
+                                    "Tariff.#Case C-368/22.")[1:3], ("Ministeriet v Fluid A/S .", "Customs – Tariff."))
+
+
 class NaSyntetychnomuIndeksi(unittest.TestCase):
     """Маленький індекс тієї самої схеми, що й у релізі shar-cellar; onovyty підмінено (без мережі)."""
 

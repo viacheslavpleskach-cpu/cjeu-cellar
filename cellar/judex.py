@@ -23,6 +23,7 @@ import datetime as dt
 import gzip
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -32,7 +33,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.1.0'
+VERSIIA = '1.2.0'
 NAZVA = 'judex-cj.json.gz'
 REZ_Z_ROKU = '2020'   # резолютивна частина — для рішень з цього року (основний файл вкладки)
 DERZHAVY = {
@@ -126,6 +127,16 @@ def poperedni_a(shliakh):
     return {r['id']: r.get('a', '') for r in d.get('rishennia', [])}
 
 
+# Національний суд, що звернувся: рядок звернення, який zbir.py додає до назви (з 26.12.2026)
+_SUD_ZVERNENNIA = re.compile(r"(?:Re?[a-z]{3,8} for (?:a )?prelim\w* ruling(?: from(?: the)?|:)|pr[ée]judicielle,?"
+                             r"(?: (?:introduite|pr[ée]sent[ée]e) par| du| de la| de)(?: (?:le|la))?)\s+(.{3,220}?)\.?$", re.I)
+
+
+def sud_zvernennia(nazva):
+    m = _SUD_ZVERNENNIA.search(nazva or '')
+    return m.group(1).strip() if m else ''
+
+
 def zibraty(meta_db, meta_json, poperedni=None):
     with open(meta_json, encoding='utf-8') as f:
         m = json.load(f)
@@ -135,9 +146,9 @@ def zibraty(meta_db, meta_json, poperedni=None):
     vkhidni = dict(c.execute('SELECT na, COUNT(DISTINCT z) FROM posylannia GROUP BY na'))
     haluzi = [[k, n, z] for k, n, z in c.execute('SELECT kod, nazva, znachennia FROM haluzi ORDER BY znachennia, nazva')]
     rishennia, dz = [], set()
-    for (celex, ecli, sprava, data, sklad, prov, dopov, ga, derzh, storony, kl, tmova, tstan, vytiah,
+    for (celex, ecli, sprava, data, sklad, prov, dopov, ga, derzh, nazva, storony, kl, tmova, tstan, vytiah,
          rez, spravy, hal, zn) in c.execute(
-            'SELECT celex, ecli, sprava, data, sklad, provadzhennia, dopovidach, gen_advokat, derzhava, storony, '
+            'SELECT celex, ecli, sprava, data, sklad, provadzhennia, dopovidach, gen_advokat, derzhava, nazva, storony, '
             'kliuchovi_slova, tekst_mova, tekst_stan, vytiah, rezoliutyvna, spravy, haluzi, znachennia_ua '
             'FROM rishennia ORDER BY data DESC, celex'):
         r = {'id': celex, 's': sprava, 'd': data, 'u': 'T' if celex[5:7] == 'TJ' else 'C'}
@@ -157,6 +168,9 @@ def zibraty(meta_db, meta_json, poperedni=None):
             r['n'] = storony.rstrip('. ')
         if kl:
             r['w'] = kl
+        zs = sud_zvernennia(nazva)
+        if zs:
+            r['zs'] = zs           # національний суд, що звернувся з преюдиційним запитом
         h = spysok(hal)
         if h:
             r['h'] = h
@@ -178,7 +192,7 @@ def zibraty(meta_db, meta_json, poperedni=None):
         if vkhidni.get(celex):
             r['i'] = vkhidni[celex]
         if rez and (data or '') >= REZ_Z_ROKU:
-            r['r'] = rez
+            r['r'] = cjeu.bez_pidpysiv(rez, dopov)     # без прізвищ суддів наприкінці
         if poperedni is not None:
             r['a'] = poperedni[celex] if celex in poperedni else onovleno
             if not r['a']:

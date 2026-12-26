@@ -15,6 +15,7 @@ import csv
 import datetime as dt
 import gzip
 import hashlib
+import html
 import io
 import json
 import multiprocessing
@@ -556,13 +557,33 @@ def spravy_z_nazvy(t, celex):
     return '|' + '|'.join(dict.fromkeys(usi)) + '|'
 
 
+# Частина назви з номером справи: «Case C-…», «Joined Cases …», «Affaire …», зрідка — лише «C-384/19.»
+_CHASTYNA_SPRAVA = re.compile(r'^(?:cases?|joined|affaires?|jointes)\b|^[CT]\s*[-\u2010\u2011\u2013]\s*\d', re.I)
+# Рядок про звернення національного суду — не ключові слова. У джерелі трапляються описки: «Reuqet», «Rquests», «prelimary».
+_CHASTYNA_ZAPYT = re.compile(r'^(?:Re?[a-z]{3,8}|Demandes?)\b.{0,12}\b(?:prelim\w*\s+ruling|d[ée]cision\s+pr[ée]judicielle)', re.I)
+_TYRE_LANTSIUZHKA = re.compile(r'\s[\u2013\u2014-]\s')
+
+
 def _nazva(z):
-    t = z['nazva_en'] or z['nazva_fr']
-    ch = [x.strip() for x in t.split('#')]
-    nazva = ch[0] if ch else ''
-    storony = ch[1] if len(ch) > 1 else ''
-    kl = ch[2] if len(ch) > 2 and not ch[2].lower().startswith(('case ', 'affaire ', 'joined', 'jointes')) else ''
-    return nazva, storony, kl, 'eng' if z['nazva_en'] else ('fra' if z['nazva_fr'] else '')
+    """Назва CELLAR: «рішення#сторони#[звернення національного суду#]ланцюжок ключових слів#справа» → назва, сторони, ключові
+    слова, мова. Звернення («Request for a preliminary ruling from the …») додається до назви, щоб суд лишався в пошуку
+    (до 26.12.2026 його помилково брали як ключові слова, а самі слова губилися — ≈9 тис. преюдиційних справ)."""
+    t = html.unescape(z['nazva_en'] or z['nazva_fr'] or '')     # «&#xd;» у сторонах містить «#» і ламав поділ
+    ch = [' '.join(x.split()) for x in t.split('#')]
+    nazva = ch[0]
+    storony = ch[1] if len(ch) > 1 and not _CHASTYNA_SPRAVA.match(ch[1]) else ''
+    zapyty, slova = [], []
+    for x in ch[2:]:
+        if not x or _CHASTYNA_SPRAVA.match(x):
+            continue
+        (zapyty if _CHASTYNA_ZAPYT.match(x) and not _TYRE_LANTSIUZHKA.search(x) else slova).append(x)
+    # звернення з тире в назві суду чи держави («…: Finanzgericht Hamburg - Germany.»): за ним — справжній ланцюжок
+    if not zapyty and slova and _CHASTYNA_ZAPYT.match(slova[0]) and (len(slova) > 1 or ' ruling from ' in slova[0]):
+        zapyty.append(slova.pop(0))
+    zapyty = [x for x in zapyty if not x.endswith(' null.')]     # «from null» — у джерелі не зазначено суд
+    if zapyty:
+        nazva = ' '.join([nazva] + zapyty)
+    return nazva, storony, ' \u2013 '.join(slova), 'eng' if z['nazva_en'] else ('fra' if z['nazva_fr'] else '')
 
 
 def stan_rozboru(r, vyd):
