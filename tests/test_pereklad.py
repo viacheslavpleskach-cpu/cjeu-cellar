@@ -48,6 +48,8 @@ class Pereklad(unittest.TestCase):
         self.assertEqual(p.perevirka(o, 'Пункт 1 статті 5 Директиви 93/13 слід тлумачити так, що він не допускає національного законодавства.', 'r'), [])
         self.assertTrue(p.perevirka(o, 'Пункт 1 статті 6 Директиви 93/13 слід тлумачити так, що він не допускає національного законодавства.', 'r'))
         self.assertTrue(p.perevirka(o, 'Пункт 1 статті 5 Директиви 93/13 слід тлумачити так, що він не перешкоджає національному законодавству.', 'r'))
+        self.assertEqual(p.perevirka('Those principles do not, in themselves, preclude such legislation.', 'Самі собою ці принципи не перешкоджають такому законодавству.', 'r'), [])
+        self.assertEqual(p.perevirka('La décision du 8°novembre 2019 est annulée.', 'Рішення від 8 листопада 2019 року скасувати.', 'r'), [])
 
     def test_posylannia(self):
         self.assertEqual(p.posylannia_ua('Article 19(1) TEU'), 'Пункт 1 статті 19 ДЄС')
