@@ -1003,6 +1003,7 @@ def _daty(t, mis):
 
 def perevirka(o, u, typ):
     """Зауваження до перекладу: числа, дати, номери справ, ECLI, напрям висновку, довжина, російські літери."""
+    o = re.sub(r'\bnot, however,? preclude', 'not preclude', o)
     o = re.sub(r'\b1 er\b', '1er', o)         # «1 er octobre» — верхній індекс, відірваний у джерелі
     z = []
     if _chysla(o) != _chysla(u):
@@ -1198,7 +1199,7 @@ def zauvazhennia(o, u, term):
         z.append('лапки')
     if re.search(r'  | [,;]|,,', u):
         z.append('пробіли')
-    if re.search(r'\b(\w{3,}) \1\b', u):
+    if re.search(r'\b([^\W\d]{3,}) \1\b', u):
         z.append('повтор слова')
     if re.search(r'статт[юі] 47 статті|@[A-Z]|СТТ|MBI', u):
         z.append('макрос')
