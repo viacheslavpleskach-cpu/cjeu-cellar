@@ -1005,6 +1005,7 @@ def perevirka(o, u, typ):
     """Зауваження до перекладу: числа, дати, номери справ, ECLI, напрям висновку, довжина, російські літери."""
     o = re.sub(r'\bnot, (?:however|as such),? preclude', 'not preclude', o).replace('nothing precludes', 'nothing prevents')
     o = re.sub(r'\b1 er\b', '1er', o)         # «1 er octobre» — верхній індекс, відірваний у джерелі
+    o = re.sub(r'(?<=\d)°(?=[a-zéû]{3})', ' ', o)     # «8°novembre 2019» — збій пробілу в джерелі
     z = []
     if _chysla(o) != _chysla(u):
         z.append(f'числа: {dict(_chysla(o) - _chysla(u))} / {dict(_chysla(u) - _chysla(o))}')
