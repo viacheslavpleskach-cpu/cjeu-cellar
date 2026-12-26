@@ -585,6 +585,27 @@ class Klient33(unittest.TestCase):
             self.assertGreaterEqual(b_ - a_, cjeu.INTERVAL_DOMENU - 1e-9, "інтервал перед кожним запитом")
         self.assertGreaterEqual(chasy[3] - chasy[2], 2, "Retry-After")
 
+    def test_chy_ye_v_indeksi(self):
+        """1.5.7: «немає в індексі» — лише після перевірки локальної копії (раніше — завжди, хоч документ там був)."""
+        import sqlite3
+        sp = json.dumps({"results": {"bindings": [{"d": {"value": "2025-05-01"}}]}}).encode()
+        tekst = b"<html><body>" + b"<p>Judgment text.</p>" * 200 + b"</body></html>"
+        out = self.zapusk([sp, tekst], self.zhyvo)
+        self.assertIn("не перевірено", out)
+        self.assertNotIn("Документа немає", out)
+        for teka, nazva in (("", cjeu.FAILY_CELLAR["meta"]), ("povnyi", cjeu.FAILY_POVNYI["meta"])):
+            for celex, ochik in (("62099CJ0001", "Документа немає в індексі"), ("62025CJ0001", "Документ є в індексі")):
+                with self.subTest(nazva=nazva, celex=celex):
+                    p = os.path.join(self.tmp, teka, nazva)
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                    con = sqlite3.connect(p)
+                    con.execute("CREATE TABLE rishennia (celex TEXT)")
+                    con.execute("INSERT INTO rishennia VALUES (?)", (celex,))
+                    con.commit()
+                    con.close()
+                    self.assertIn(ochik, self.zapusk([], self.zhyvo))       # текст — з кешу zhyvo
+                    os.remove(p)
+
     def test_mezha_povtoriv_503(self):
         sp = json.dumps({"results": {"bindings": [{"d": {"value": "2025-05-01"}}]}}).encode()
         v = [sp] + [http_pomylka("u", 503) for _ in range(20)]

@@ -60,6 +60,8 @@ EUR-Lex (посилання в kartka).
 номер палати чи код), --provadzhennia (preiudytsiine, nevykonannia, skasuvannia, apeliatsiia, shkoda, sluzhba чи
 код), --derzhava POL,HUN, --dopovidach, --gen-advokat, --rubryka, --storona, --vytiah, --limit, --sort; лише в повному
 індексі — --rezultat (successful, unfounded, inadmissible, …), а --slova шукає й у тезах і ключових словах IUROPA.
+Версія 1.5.7 (26.12.2026; зовнішній аудит СДІ, другий раунд): zhyvo каже «документа немає в індексі» лише після перевірки локальної
+копії індексу; якщо документ там є — радить tekst і kartka, якщо копії немає — що не перевірено. Раніше — завжди «немає».
 Версія 1.5.6 (24.12.2026; повний аудит 23.12.2026, № 25, 27): прізвища суддів, що стоять у тексті одразу після резолютивної
 частини, більше не показуються як її кінець (6686 рішень з 25 440); --punkty приймає тире («134–136») і «п. 134», а
 нерозпізнане — помилка з поясненням, а не ValueError.
@@ -77,6 +79,7 @@ AttributeError; кеш zhyvo — тимчасовий файл свій у ко�
 лише SHA архіву) або без очікуваного SHA архіву з маніфесту не вважається перевіреним — завантажується знову.
 """
 import argparse
+import contextlib
 import csv
 import datetime as dt
 import gzip
@@ -84,6 +87,7 @@ import hashlib
 import html
 import json
 import os
+import pathlib
 import re
 import shutil
 import sqlite3
@@ -96,7 +100,7 @@ import urllib.parse
 import urllib.request
 import zlib
 
-VERSIIA = "1.5.6"
+VERSIIA = "1.5.7"
 REPO = "viacheslavpleskach-cpu/cjeu-cellar"
 RELIZ = f"https://github.com/{REPO}/releases/download/shar-cellar"
 UA = "SDI-cjeu/1.0"
@@ -1573,6 +1577,21 @@ def zhyvo_z_cellar(celex, mova_):
     return {"b": b, "tekst": tekst, "dzh": dzh, "movy": movy, "zbii": zbii and not tekst}
 
 
+def v_lokalnomu_indeksi(celex):
+    """Чи є документ у вже завантаженому індексі: True / False; None — індексу в кеші немає (нічого не завантажує)."""
+    koren = os.path.dirname(KESH) if REZHYM == "povnyi" else KESH
+    vidpovid = None
+    for p in (os.path.join(koren, "povnyi", FAILY_POVNYI["meta"]), os.path.join(koren, FAILY_CELLAR["meta"])):
+        if not os.path.isfile(p):
+            continue
+        try:
+            with contextlib.closing(sqlite3.connect(f"{pathlib.Path(p).resolve().as_uri()}?mode=ro", uri=True)) as con:
+                vidpovid = con.execute("SELECT 1 FROM rishennia WHERE celex = ?", (celex,)).fetchone() is not None or bool(vidpovid)
+        except sqlite3.Error:
+            continue
+    return vidpovid
+
+
 def k_zhyvo(a):
     ident = a.ident.strip()
     if re.match(r"^6\d{4}[A-Z]{2}\d{4}", ident, re.I):
@@ -1626,7 +1645,11 @@ def k_zhyvo(a):
             print("…" + tekst[max(0, p - 400):p + 400].replace("\n", " ") + "…\n")
     else:
         print(tekst[:3000] + ("…\n(повністю — --vyvid файл.txt)" if len(tekst) > 3000 else ""))
-    print("Документа немає в індексі; реквізити — з CELLAR, нумерація пунктів не розібрана.")
+    ye = v_lokalnomu_indeksi(celex)
+    print({True: f"Документ є в індексі: пункти й резолютивна частина — tekst {celex}, реквізити — kartka {celex}. Тут — текст із CELLAR без "
+                 "розбору нумерації.",
+           False: "Документа немає в індексі; реквізити — з CELLAR, нумерація пунктів не розібрана.",
+           None: "Реквізити — з CELLAR, нумерація пунктів не розібрана. Чи є документ в індексі, не перевірено: його ще не завантажено (indeks)."}[ye])
 
 
 # ---------- EUR-Lex ----------
