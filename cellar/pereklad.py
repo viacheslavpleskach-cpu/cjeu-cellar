@@ -1201,7 +1201,7 @@ def zauvazhennia(o, u, term):
         z.append('пробіли')
     if re.search(r'\b([^\W\d]{3,}) \1\b', u):
         z.append('повтор слова')
-    if re.search(r'статт[юі] 47 статті|@[A-Z]|СТТ|MBI', u):
+    if re.search(r'статт[юі] 47 статті|@[A-Z]|\bСТТ\b|\bMBI\b', u):
         z.append('макрос')
     if re.search(r'[а-яіїєґ][a-z]|[a-z][а-яіїєґ]', u, re.I):
         z.append('мішані абетки')
