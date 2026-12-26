@@ -46,7 +46,7 @@ def norm(t):
     return re.sub(r'\(\s+', '(', t)
 
 
-_OHOLOSHENO = re.compile(r"(?:\s+[A-Z\u00c0-\u017d][\w'\u2019\u2010\u2011-]+){0,15}\s+(?:Ainsi prononc[ée]|Delivered in open court|Prononc[ée] en audience).*$", re.S)
+_OHOLOSHENO = re.compile(r"(?:\s+[A-Z\u00c0-\u017d][\w'\u2019\u2010\u2011-]+){0,25}\s+(?:Ainsi prononc[ée]|Delivered in (?:open court|public)|Prononc[ée] en audience).*$", re.S)
 
 
 def bez_oholoshennia(r):
@@ -714,7 +714,7 @@ def perevirka(o, u, typ):
         z.append('російська літера')
     if typ == 'r':
         ne = len(re.findall(r'\bnot (?:be interpreted as )?preclud|\bnot having the effect|(?:does|do) not preclude|ne s.oppos\w+ pas', o))
-        pe = len(re.findall(r'(?<!not )\bpreclud(?:ing|es?)\b|s.oppos\w+ à(?! ce)|s.oppos\w+ à ce', o)) - len(re.findall(r'(?:does|do) not preclude', o))
+        pe = len(re.findall(r'(?<!not )\bpreclud(?:ing|es?)\b|s.oppos\w+ à(?! ce)|s.oppos\w+ à ce', o))
         nu, pu = len(re.findall(r'не перешкоджа|не має наслідком', u)), len(re.findall(r'не допуска(?:є|ють)', u))
         if ne != nu or (pe > 0) != (pu > 0):
             z.append(f'не допускає / не перешкоджає: {pe}/{ne} — {pu}/{nu}')
