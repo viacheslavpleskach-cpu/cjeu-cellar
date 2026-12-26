@@ -70,9 +70,17 @@ class Pereklad(unittest.TestCase):
         """Кожен запис пам'яті проходить ту саму перевірку, що й під час додавання (числа, дати, напрям висновку)."""
         pam = p.Pamiat()
         self.assertGreater(len(pam.slova), 1000)
-        pohani = [(o, z) for o, u in pam.slova.items() for z in p.perevirka(o, u, 'w')]
-        pohani += [(o[:80], z) for o, u in pam.punkty.items() for z in p.perevirka(o, u, 'r')]
-        self.assertLessEqual(len(pohani), 12, pohani[:15])
+        vruchnu = p.perevireno()                 # додані попри зауваження після ручної перевірки
+        pohani = [(o[:80], z) for d, typ in ((pam.slova, 'w'), (pam.punkty, 'r')) for o, u in d.items() if o not in vruchnu
+                  for z in p.perevirka(o, u, typ)]
+        self.assertEqual(pohani, [])
+        self.assertLess(len(vruchnu), 40)
+
+    def test_komy(self):
+        mk = p.makrosy()
+        self.assertIn('на додану вартість слід', p.rozhornuty('Статтю 2 Директиви @Apdv, СТТ вона', mk))
+        self.assertIn('на додану вартість, статтю', p.rozhornuty('Статтю 2 Директиви @Apdv, статтю 3 і', mk))
+        self.assertIn('без громадянства, слід', p.rozhornuty('Статтю 2 Регламенту @Adub, СТТ вона', mk))   # незакритий зворот
 
     def test_zauvazhennia(self):
         term = p.terminy()

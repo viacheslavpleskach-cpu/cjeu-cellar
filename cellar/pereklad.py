@@ -8,6 +8,7 @@
   pamiat_perekladu/slovnyk.tsv  — фрагмент ланцюжка ключових слів <TAB> українською;
   pamiat_perekladu/punkty.jsonl — {"o": пункт резолютивної частини, "u": українською};
   pamiat_perekladu/terminy.tsv  — вираз в оригіналі <TAB> небажаний варіант (регулярні вирази) <TAB> потрібний варіант;
+  pamiat_perekladu/perevireno.txt — оригінали, переклад яких додано попри зауваження після ручної перевірки (--popry);
   pamiat_perekladu/nazvy.tsv    — сторони <TAB> українською (лише коли правила нижче дають не те).
 Типові пункти (відхилення позову чи апеляції, судові витрати, скасування рішень) і назви сторін перекладають правила
 цього файла. Правило: якщо бракує хоча б одного фрагмента чи пункту, поле не перекладається зовсім — без суміші мов.
@@ -809,13 +810,25 @@ def zhornuty(t, mk):
     return t.replace('must be interpreted as meaning that', 'MBI').replace('of the European Parliament and of the Council', 'of the EPC')
 
 
+# назви актів, що закінчуються незакритим зворотом («… зі змінами, внесеними …», «… якою скасовано …»), — після них кома потрібна
+VIDKRYTI = set('@Aaml @Aavt @Abzp @Acrp @Adub @Aeaw @Aepr @Apsd1 @Apsd2 @Arem @Aret @Arux @Astrok @Aucp @Avde @U119 @U145 @U208 @U269'.split())
+
+
+def komy(t, mk):
+    """Зайва кома між назвою акта («… про спільну систему податку на додану вартість») і продовженням речення."""
+    for k, _, u in mk:
+        if k not in VIDKRYTI and u in t:
+            t = re.sub(re.escape(u) + r', (?=(?:слід тлумачити|і|й|та|[ув] поєднанні|[ув] світлі|не застосову\w+|зі змінами)\b)', lambda m: u + ' ', t)
+    return t
+
+
 def rozhornuty(t, mk):
     t = t.replace('СТТ', 'слід тлумачити так, що')
     for k, _, u in sorted(mk, key=lambda m: -len(m[0])):
         t = t.replace(k, u)
     if re.search(r'@[A-Z]\w', t):
         raise SystemExit(f"невідомий макрос: {t[t.index('@'):][:30]}")
-    return t
+    return komy(t, mk)
 
 
 def cmd_portsiia(a):
@@ -842,8 +855,13 @@ def cmd_portsiia(a):
         f.writelines(json.dumps(x, ensure_ascii=False) + '\n' for x in out)
 
 
+def perevireno(teka=TEKA):
+    f = os.path.join(teka, 'perevireno.txt')
+    return {x.rstrip('\n') for x in open(f, encoding='utf-8') if x.strip()} if os.path.exists(f) else set()
+
+
 def cmd_zlyty(a):
-    p, mk, zauv, dodano = Pamiat(), makrosy(), 0, 0
+    p, mk, zauv, dodano, vruchnu = Pamiat(), makrosy(), 0, 0, perevireno()
     with open(a.portsiia, encoding='utf-8') as f:
         od = [json.loads(x) for x in f]
     ua, popry = {}, {int(x) for x in a.popry.split(',') if x}
@@ -859,9 +877,13 @@ def cmd_zlyty(a):
             zauv += 1
             print(f"НЕ ДОДАНО {n} [{'; '.join(z)}]: {x['o'][:110]}")
             continue
+        if z:
+            vruchnu.add(x['o'])
         (p.slova if x['t'] == 'w' else p.punkty)[x['o']] = u
         dodano += 1
     zapysaty(p)
+    with open(os.path.join(p.teka, 'perevireno.txt'), 'w', encoding='utf-8') as f:
+        f.writelines(x + '\n' for x in sorted(vruchnu))
     print(f'додано {dodano}, із зауваженнями {zauv}; без перекладу: {[i for i in range(1, len(od) + 1) if i not in ua] or "немає"}')
 
 

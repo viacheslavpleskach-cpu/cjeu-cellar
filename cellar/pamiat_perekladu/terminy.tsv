@@ -9,3 +9,11 @@ Court of Justice of the European Union	Суд\w* справедливості Є
 (?i)air transport market	(?i)ринок повітряного транспорту	ринок повітряних перевезень
 (?i)European arrest warrant	(?i)європейськ\w+ ордер\w* про арешт|європейськ\w+ ордер\w* арешту	європейський ордер на арешт
 (?i)unfair terms?\b	(?i)нечесн\w+ умов	несправедливі умови
+(?i)legitimate expectations|confiance légitime	(?i)\bзаконн\w+ очікуван	легітимні очікування
+(?i)good administration|sound administration(?! of justice)	(?i)належн\w+ (?:управління\b|урядуванн|адмініструванн)	належне врядування
+(?i)undertakings? in difficulty	(?i)скрутн\w+ становищ	підприємство, що має труднощі
+(?i)sincere cooperation	(?i)\bщир\w+ співпрац	лояльна співпраця
+(?i)economic activit	(?i)господарськ\w+ діяльн	економічна діяльність
+OLAF|Anti-Fraud	(?i)європейськ\w+ (?:офіс|бюро боротьби)	Європейське бюро з боротьби з шахрайством (OLAF)
+(?i)in absentia	in absentia	заочно, заочний
+(?i)non-refoulement	(?i)неповернен	невислання
