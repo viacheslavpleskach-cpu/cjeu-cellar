@@ -881,7 +881,8 @@ _LAPKY_VYNIATKY = re.compile(r'SafePACK|SafePack|один мільйон під�
 def zauvazhennia(o, u, term):
     """Зауваження до оформлення й термінів перекладу (числа й напрям висновку звіряє perevirka)."""
     z = []
-    if u.count('«') != u.count('»') and not _LAPKY_VYNIATKY.search(u):
+    r, ro = u.count('«') - u.count('»'), o.count('\u2018') - o.count('\u2019')
+    if r and r * ro <= 0 and not _LAPKY_VYNIATKY.search(u):     # ланцюжок розрізано посеред назви в лапках — у перекладі так само
         z.append('лапки')
     if re.search(r'  | [,;]|,,', u):
         z.append('пробіли')
