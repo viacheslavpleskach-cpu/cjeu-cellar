@@ -51,7 +51,15 @@ class Pereklad(unittest.TestCase):
         self.assertEqual(p.perevirka('Those principles do not, in themselves, preclude such legislation.', 'Самі собою ці принципи не перешкоджають такому законодавству.', 'r'), [])
         self.assertEqual(p.perevirka('La décision du 8°novembre 2019 est annulée.', 'Рішення від 8 листопада 2019 року скасувати.', 'r'), [])
 
-    def test_posylannia(self):
+    def test_podil_na_punkty(self):
+        """«1.2», «No. 2) Act» — не номери пунктів (1.4.1: Maltese Citizenship Act, Рамкова угода про відпустку)."""
+        a = 'On those grounds, the Court (Eighth Chamber) hereby rules: '
+        self.assertEqual(p.punkty(a + 'Clauses 1.1, 1.2, 2.1 and 3.1(b) of the Framework Agreement preclude it.')[1],
+                         [(0, 'Clauses 1.1, 1.2, 2.1 and 3.1(b) of the Framework Agreement preclude it.')])
+        self.assertEqual([n for n, _ in p.punkty(a + '1. Declares that the (Amendment No. 2) Act infringes it; 2. Orders Malta to pay the costs.')[1]], [1, 2])
+        self.assertEqual(p.punkty(a + '1. Dismisses the action; 2. Orders Malta to pay the costs.')[1][1], (2, 'Orders Malta to pay the costs.'))
+
+    def test_posylannia_na_statti(self):
         self.assertEqual(p.posylannia_ua('Article 19(1) TEU'), 'Пункт 1 статті 19 ДЄС')
         for t in ('Article 58(1)(a) and (2) of Regulation (EC) No 207/2009 (now Article 64(1)(a) and (2) of Regulation (EU) 2017/1001)',):
             u = p.posylannia_ua(t)

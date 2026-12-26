@@ -42,7 +42,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.4.0'
+VERSIIA = '1.4.1'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -74,13 +74,13 @@ def frahmenty(w):
 
 
 def punkty(r):
-    """(вступ, [(номер або 0, текст)]) — пункти «1. … 2. …» чи «1) … 2) …» з послідовними номерами."""
+    """(вступ, [(номер або 0, текст)]) — пункти «1. … 2. …» чи «1) … 2) …» з послідовними номерами; «1.2», «No. 2)» — не номер пункту (1.4.1)."""
     t = norm(r)
     m = _VSTUP.match(t)
     vstup, t = (m.group(1), t[m.end():]) if m else ('', t)
     mezhi, i = [], 0
     while True:
-        n = re.compile(r"(?:(?<=^)|(?<=[.;:,\u2019\u201d\u00bb)\]] )|(?<=and )|(?<=et ))%d[.)] ?(?=\S)" % (len(mezhi) + 1)).search(t, i)
+        n = re.compile(r"(?:(?<=^)|(?<=[.;:,\u2019\u201d\u00bb)\]] )|(?<=and )|(?<=et ))(?<!No\. )(?<!n° )%d[.)](?!\d) ?(?=\S)" % (len(mezhi) + 1)).search(t, i)
         if not n:
             break
         mezhi.append((n.start(), n.end()))
