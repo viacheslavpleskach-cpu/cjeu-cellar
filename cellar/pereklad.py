@@ -14,6 +14,12 @@
 Команди:
   python3 -I cellar/pereklad.py stan   --meta cellar-meta.sqlite [--z 2020]            скільки перекладено, чого бракує
   python3 -I cellar/pereklad.py cherha --meta cellar-meta.sqlite [--z 2020] [--znachennia 1,3] [--skilky 200] --vyhid ch.jsonl
+  python3 -I cellar/pereklad.py portsiia --meta cellar-meta.sqlite --znachennia 1,3 --rishen 45 --vyhid p.jsonl > p.txt
+        порція за рішеннями, спершу найцитованіші: рядки «N w|…», «N r|…»; довгі назви актів згорнуто в макроси
+        (pamiat_perekladu/makrosy.tsv: @Agdpr тощо), «must be interpreted as meaning that» — MBI
+  python3 -I cellar/pereklad.py zlyty p.jsonl p_ua.txt [--popry 164]
+        p_ua.txt — рядки «N|переклад» з тими самими макросами і СТТ («слід тлумачити так, що»); перевіряє й додає;
+        --popry — номери, які додати попри зауваження (після ручної перевірки)
   python3 -I cellar/pereklad.py dodaty ch_ua.jsonl     перевірити переклади ({"o","u","t": "w"|"r"}) і додати в пам'ять
 """
 import argparse
@@ -28,7 +34,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.0.0'
+VERSIIA = '1.1.0'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -784,6 +790,76 @@ def cmd_dodaty(a):
     print(f'додано {dodano}, із зауваженнями {zauv}; у пам\'яті фрагментів {len(p.slova)}, пунктів {len(p.punkty)}')
 
 
+def makrosy():
+    f = os.path.join(TEKA, 'makrosy.tsv')
+    if not os.path.exists(f):
+        return []
+    with open(f, encoding='utf-8') as h:
+        return sorted((x.rstrip('\n').split('\t') for x in h if x.strip()), key=lambda m: -len(m[1]))
+
+
+def zhornuty(t, mk):
+    for k, e, _ in mk:
+        t = t.replace(e, k)
+    return t.replace('must be interpreted as meaning that', 'MBI').replace('of the European Parliament and of the Council', 'of the EPC')
+
+
+def rozhornuty(t, mk):
+    t = t.replace('СТТ', 'слід тлумачити так, що')
+    for k, _, u in sorted(mk, key=lambda m: -len(m[0])):
+        t = t.replace(k, u)
+    if re.search(r'@[A-Z]\w', t):
+        raise SystemExit(f"невідомий макрос: {t[t.index('@'):][:30]}")
+    return t
+
+
+def cmd_portsiia(a):
+    """Порція за рішеннями (спершу найцитованіші), щоб кожна порція повністю перекладала свої рішення."""
+    p, mk, c = Pamiat(), makrosy(), sqlite3.connect(a.meta)
+    cyt = dict(c.execute('SELECT na, COUNT(DISTINCT z) FROM posylannia GROUP BY na'))
+    cherha = []
+    for celex, _, n, w, r, zn in rishennia(a.meta, a.z, a.znachennia):
+        od = [('w', x) for x in dict.fromkeys(frahmenty(w)) if p.slovo_ua(x) is None] + \
+             [('r', x) for _, x in punkty(r)[1] if p.punkt_ua(x) is None]
+        if od:
+            cherha.append((-cyt.get(celex, 0), celex, n, od))
+    cherha.sort()
+    print(f'# рішень без повного перекладу: {len(cherha)}')
+    vzhe, out = set(), []
+    for i, celex, n, od in cherha[:a.rishen]:
+        print(f'## {celex} ({-i}) {n[:90]}')
+        for t, x in od:
+            if (t, x) not in vzhe:
+                vzhe.add((t, x))
+                out.append({'t': t, 'o': x})
+                print(f'{len(out)}{t}|{zhornuty(x, mk)}')
+    with open(a.vyhid, 'w', encoding='utf-8') as f:
+        f.writelines(json.dumps(x, ensure_ascii=False) + '\n' for x in out)
+
+
+def cmd_zlyty(a):
+    p, mk, zauv, dodano = Pamiat(), makrosy(), 0, 0
+    with open(a.portsiia, encoding='utf-8') as f:
+        od = [json.loads(x) for x in f]
+    ua, popry = {}, {int(x) for x in a.popry.split(',') if x}
+    with open(a.pereklad, encoding='utf-8') as f:
+        for r in f:
+            if r.strip():
+                n, _, t = r.rstrip('\n').partition('|')
+                ua[int(n)] = rozhornuty(t.strip(), mk)
+    for n, u in ua.items():
+        x = od[n - 1]
+        z = perevirka(x['o'], u, x['t'])
+        if z and n not in popry:
+            zauv += 1
+            print(f"НЕ ДОДАНО {n} [{'; '.join(z)}]: {x['o'][:110]}")
+            continue
+        (p.slova if x['t'] == 'w' else p.punkty)[x['o']] = u
+        dodano += 1
+    zapysaty(p)
+    print(f'додано {dodano}, із зауваженнями {zauv}; без перекладу: {[i for i in range(1, len(od) + 1) if i not in ua] or "немає"}')
+
+
 def zapysaty(p):
     os.makedirs(p.teka, exist_ok=True)
     with open(os.path.join(p.teka, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
@@ -797,17 +873,22 @@ def zapysaty(p):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='k', required=True)
-    for k in ('stan', 'cherha'):
+    for k in ('stan', 'cherha', 'portsiia'):
         x = sp.add_parser(k)
         x.add_argument('--meta', required=True)
         x.add_argument('--z', default='2020')
         x.add_argument('--znachennia', type=lambda s: set(s.split(',')))
         if k == 'cherha':
             x.add_argument('--vyhid'); x.add_argument('--skilky', type=int, default=200); x.add_argument('--typ', choices=['w', 'r'])
+        if k == 'portsiia':
+            x.add_argument('--vyhid', required=True)
+            x.add_argument('--rishen', type=int, default=45)
+    x = sp.add_parser('zlyty')
+    x.add_argument('portsiia'); x.add_argument('pereklad'); x.add_argument('--popry', default='', help='номери через кому')
     x = sp.add_parser('dodaty')
     x.add_argument('fajl'); x.add_argument('--popry', action='store_true', help='додати попри зауваження (після перевірки очима)')
     a = ap.parse_args()
-    {'stan': cmd_stan, 'cherha': cmd_cherha, 'dodaty': cmd_dodaty}[a.k](a)
+    {'stan': cmd_stan, 'cherha': cmd_cherha, 'dodaty': cmd_dodaty, 'portsiia': cmd_portsiia, 'zlyty': cmd_zlyty}[a.k](a)
 
 
 if __name__ == '__main__':

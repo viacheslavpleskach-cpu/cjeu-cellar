@@ -55,6 +55,17 @@ class Pereklad(unittest.TestCase):
             u = p.posylannia_ua(t)
             self.assertTrue(u is None or ' – ' not in u, u)                  # тире — роздільник ланцюжка
 
+    def test_makrosy(self):
+        mk = p.makrosy()
+        self.assertGreater(len(mk), 50)
+        self.assertEqual(len({m[0] for m in mk}), len(mk))
+        for k, e, u in mk:                       # туди й назад; назва акта в перекладі має ті самі числа
+            self.assertEqual(p.zhornuty('Directive ' + e, mk), 'Directive ' + k)
+            self.assertEqual(p.rozhornuty('Директиви ' + k, mk), 'Директиви ' + u)
+            self.assertEqual(p.perevirka(e, u, 'w'), [], k)
+        with self.assertRaises(SystemExit):
+            p.rozhornuty('Директиви @Aneveidomyi', mk)
+
     def test_pamiat_repozytoriiu(self):
         """Кожен запис пам'яті проходить ту саму перевірку, що й під час додавання (числа, дати, напрям висновку)."""
         pam = p.Pamiat()
