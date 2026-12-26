@@ -257,11 +257,12 @@ def dodaty_katehorii(zapysy):
 
 
 HALUZI_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'haluzi.csv')
-# Ознаки змісту (у ланцюжку ключових слів, рубриках чи назві) — галузі, яких довідник практики не виділяє
+# Ознаки змісту (у ланцюжку ключових слів, рубриках чи назві) — галузі, яких довідник практики не виділяє. Стаття 19 — лише
+# з «TEU»: «second subparagraph of Article 19(1)» є і в директиві про ПДВ (C-488/07; 26.12.2026)
 ZMIST = {
     'sudova_vlada': re.compile(
         r'independence of (?:the )?(?:judges|judiciary|courts|national courts|the judicial)|judicial independence|'
-        r'Article 19\(1\) TEU|second subparagraph of Article 19|irremovab|tribunal previously established by law|'
+        r'Article 19\(1\)(?:, second subparagraph,)? TEU|irremovab|tribunal previously established by law|'
         r'disciplinary (?:regime|proceedings|liability|chamber)[^#|]{0,60}judge|judges?[^#|]{0,60}disciplinary|'
         r'Article 2 TEU|values of the (?:European )?Union|breaches of the principles of the rule of law', re.I),
     'spravedlyvyi_sud': re.compile(r'effective judicial protection|Article 47 of the Charter|right to a fair trial|'

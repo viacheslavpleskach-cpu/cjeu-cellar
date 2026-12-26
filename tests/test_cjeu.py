@@ -99,6 +99,12 @@ class NazvaCellar(unittest.TestCase):
         self.assertEqual(self.nazva("J#A v B.#Request for a preliminary ruling from the Apelativen sad - Sofia.#Case C-1/20.")[2], "")
         self.assertEqual(self.nazva("J#A v B.#Reference for a preliminary ruling – VAT.#Case C-1/20.")[2], "Reference for a preliminary ruling – VAT.")
 
+    def test_stattia_19_lyshe_teu(self):
+        rx = zbir.ZMIST["sudova_vlada"]
+        for t in ("Second subparagraph of Article 19(1) TEU", "Article 19(1), second subparagraph, TEU", "Article 19(1) TEU"):
+            self.assertTrue(rx.search(t), t)
+        self.assertFalse(rx.search("Sixth VAT Directive - rounding up rule in the second subparagraph of Article 19(1)."))   # C-488/07
+
     def test_null_i_sutnosti_html(self):
         self.assertEqual(self.nazva("J.#X v Y.#Request for a preliminary ruling from null.#Case C-88/92."), ("J.", "X v Y.", "", "eng"))
         self.assertEqual(self.nazva("J.#Ministeriet v Fluid A/S&#xd; .#Request for a preliminary ruling from the Vestre Landsret.#Customs – "
