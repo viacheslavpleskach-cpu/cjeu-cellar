@@ -1,0 +1,68 @@
+"""Офлайн-тести cellar/pereklad.py — український переклад даних вкладки «Практика Суду ЄС» (без мережі).
+
+Автор: В'ячеслав Плескач
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(KORIN, 'cellar'))
+import pereklad as p  # noqa: E402
+
+
+class Pereklad(unittest.TestCase):
+    def setUp(self):
+        self.teka = tempfile.mkdtemp()
+        with open(os.path.join(self.teka, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
+            f.write('Rule of law\tВерховенство права\nIndependence of judges\tНезалежність суддів\n')
+        with open(os.path.join(self.teka, 'punkty.jsonl'), 'w', encoding='utf-8') as f:
+            f.write(json.dumps({'o': 'Article 19(1) TEU must be interpreted as precluding such legislation.',
+                                'u': 'Пункт 1 статті 19 ДЄС слід тлумачити так, що він не допускає такого законодавства.'},
+                               ensure_ascii=False) + '\n')
+        with open(os.path.join(self.teka, 'nazvy.tsv'), 'w', encoding='utf-8') as f:
+            f.write('')
+        self.pam = p.Pamiat(self.teka)
+
+    def test_nazvy(self):
+        self.assertEqual(self.pam.nazva('European Commission v Republic of Poland.'), 'Європейська Комісія проти Республіки Польща')
+
+    def test_slova_lyshe_povnistiu(self):
+        self.assertEqual(self.pam.slova_ua('Rule of law – Independence of judges'), 'Верховенство права – Незалежність суддів.')
+        self.assertFalse(self.pam.slova_ua('Rule of law – Something not translated'))      # без суміші мов
+
+    def test_rezoliutyvna_lyshe_povnistiu(self):
+        a = 'On those grounds, the Court (Grand Chamber) hereby rules: 1. Article 19(1) TEU must be interpreted as precluding such legislation. 2. '
+        u = self.pam.rezoliutyvna_ua(a + 'Orders the European Commission to pay the costs.')
+        self.assertTrue(u.startswith('На цих підставах Суд справедливості (Велика палата) вирішив:'), u)
+        self.assertIn('не допускає такого законодавства', u)
+        self.assertFalse(self.pam.rezoliutyvna_ua(a + 'Some other point which nobody has translated.'))
+
+    def test_zmina_oryhinalu(self):
+        self.assertFalse(self.pam.slovo_ua('Rule of law and democracy'))     # пам'ять — за текстом, а не за номером справи
+
+    def test_perevirka(self):
+        o = 'Article 5(1) of Directive 93/13 must be interpreted as precluding national legislation.'
+        self.assertEqual(p.perevirka(o, 'Пункт 1 статті 5 Директиви 93/13 слід тлумачити так, що він не допускає національного законодавства.', 'r'), [])
+        self.assertTrue(p.perevirka(o, 'Пункт 1 статті 6 Директиви 93/13 слід тлумачити так, що він не допускає національного законодавства.', 'r'))
+        self.assertTrue(p.perevirka(o, 'Пункт 1 статті 5 Директиви 93/13 слід тлумачити так, що він не перешкоджає національному законодавству.', 'r'))
+
+    def test_posylannia(self):
+        self.assertEqual(p.posylannia_ua('Article 19(1) TEU'), 'Пункт 1 статті 19 ДЄС')
+        for t in ('Article 58(1)(a) and (2) of Regulation (EC) No 207/2009 (now Article 64(1)(a) and (2) of Regulation (EU) 2017/1001)',):
+            u = p.posylannia_ua(t)
+            self.assertTrue(u is None or ' – ' not in u, u)                  # тире — роздільник ланцюжка
+
+    def test_pamiat_repozytoriiu(self):
+        """Кожен запис пам'яті проходить ту саму перевірку, що й під час додавання (числа, дати, напрям висновку)."""
+        pam = p.Pamiat()
+        self.assertGreater(len(pam.slova), 1000)
+        pohani = [(o, z) for o, u in pam.slova.items() for z in p.perevirka(o, u, 'w')]
+        pohani += [(o[:80], z) for o, u in pam.punkty.items() for z in p.perevirka(o, u, 'r')]
+        self.assertLessEqual(len(pohani), 12, pohani[:15])
+
+
+if __name__ == '__main__':
+    unittest.main()

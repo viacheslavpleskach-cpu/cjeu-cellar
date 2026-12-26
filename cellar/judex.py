@@ -32,8 +32,10 @@ import tempfile
 KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pereklad  # noqa: E402  — український переклад (пам'ять pamiat_perekladu/ і шаблони)
 
-VERSIIA = '1.2.0'
+VERSIIA = '1.3.0'
 NAZVA = 'judex-cj.json.gz'
 REZ_Z_ROKU = '2020'   # резолютивна частина — для рішень з цього року (основний файл вкладки)
 DERZHAVY = {
@@ -146,6 +148,7 @@ def zibraty(meta_db, meta_json, poperedni=None):
     vkhidni = dict(c.execute('SELECT na, COUNT(DISTINCT z) FROM posylannia GROUP BY na'))
     haluzi = [[k, n, z] for k, n, z in c.execute('SELECT kod, nazva, znachennia FROM haluzi ORDER BY znachennia, nazva')]
     rishennia, dz = [], set()
+    pam = pereklad.Pamiat()
     for (celex, ecli, sprava, data, sklad, prov, dopov, ga, derzh, nazva, storony, kl, tmova, tstan, vytiah,
          rez, spravy, hal, zn) in c.execute(
             'SELECT celex, ecli, sprava, data, sklad, provadzhennia, dopovidach, gen_advokat, derzhava, nazva, storony, '
@@ -165,9 +168,15 @@ def zibraty(meta_db, meta_json, poperedni=None):
             r['g'] = g
             dz.update(g)
         if storony:
-            r['n'] = storony.rstrip('. ')
+            r['n'] = pereklad.bez_krapky(storony)
+            nu = pam.nazva(storony)
+            if nu and nu != r['n']:
+                r['nu'] = nu
         if kl:
             r['w'] = kl
+            wu = pam.slova_ua(kl)
+            if wu:
+                r['wu'] = wu
         zs = sud_zvernennia(nazva)
         if zs:
             r['zs'] = zs           # національний суд, що звернувся з преюдиційним запитом
@@ -192,7 +201,10 @@ def zibraty(meta_db, meta_json, poperedni=None):
         if vkhidni.get(celex):
             r['i'] = vkhidni[celex]
         if rez and (data or '') >= REZ_Z_ROKU:
-            r['r'] = cjeu.bez_pidpysiv(rez, dopov)     # без прізвищ суддів наприкінці
+            r['r'] = pereklad.rezoliutyvna(rez, dopov)     # без прізвищ суддів і «Ainsi prononcé…» наприкінці
+            ru = pam.rezoliutyvna_ua(r['r'])
+            if ru:
+                r['ru'] = ru
         if poperedni is not None:
             r['a'] = poperedni[celex] if celex in poperedni else onovleno
             if not r['a']:
@@ -200,8 +212,9 @@ def zibraty(meta_db, meta_json, poperedni=None):
         rishennia.append(r)
     c.close()
     novykh = sum(1 for r in rishennia if r.get('a') == onovleno) if poperedni is not None else 0
+    kn = lambda k: sum(1 for r in rishennia if r.get(k))
     return {
-        'meta': {'onovleno': onovleno, 'zibrano': m.get('zibrano', ''), 'ostannia_data': m.get('ostannia_data_rishennia', ''),
+        'meta': {'pereklad': {'w': kn('w'), 'wu': kn('wu'), 'r': kn('r'), 'ru': kn('ru')}, 'onovleno': onovleno, 'zibrano': m.get('zibrano', ''), 'ostannia_data': m.get('ostannia_data_rishennia', ''),
                  'rishen': len(rishennia), 'novykh': novykh, 'rezoliutyvna_z': REZ_Z_ROKU, 'versiia': VERSIIA,
                  'dzherelo': cjeu.DZHERELO.removeprefix('Джерело: ').rstrip('.'),
                  'znachennia': cjeu.ZNACHENNIA},
