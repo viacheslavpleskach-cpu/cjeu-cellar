@@ -74,6 +74,24 @@ class Pereklad(unittest.TestCase):
         pohani += [(o[:80], z) for o, u in pam.punkty.items() for z in p.perevirka(o, u, 'r')]
         self.assertLessEqual(len(pohani), 12, pohani[:15])
 
+    def test_zauvazhennia(self):
+        term = p.terminy()
+        self.assertGreater(len(term), 5)
+        self.assertEqual(p.zauvazhennia('Aid scheme', 'Програма допомоги', term), [])
+        self.assertTrue(p.zauvazhennia('Aid scheme', 'Схема допомоги', term))
+        self.assertTrue(p.zauvazhennia('Principle of legal certainty', 'Принцип юридичної визначеності', term))
+        self.assertTrue(p.zauvazhennia('Concept of ‘aid’', 'Поняття «допомога', term))
+        self.assertTrue(p.zauvazhennia('State aid', 'Державна  допомога', term))
+        self.assertTrue(p.zauvazhennia('State aid', 'Державнa допомога', term))        # латинська «a»
+        self.assertEqual(p.riznobii([('Concept of aid', 'Поняття допомоги'), ('The concept of ‘aid’', 'Поняття «допомога»')]),
+                         {'concept of aid': ['поняття «допомога»', 'поняття допомоги']})
+
+    def test_terminy_repozytoriiu(self):
+        """У всій пам'яті — жодного небажаного варіанта терміна, незакритих лапок чи мішаних абеток."""
+        pam, term = p.Pamiat(), p.terminy()
+        pohani = [(o[:80], z) for d in (pam.slova, pam.punkty) for o, u in d.items() for z in [p.zauvazhennia(o, u, term)] if z]
+        self.assertEqual(pohani, [])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -7,6 +7,7 @@
 французький на англійський), старий переклад не підставиться, а рішення покажеться мовою оригіналу, доки не з'явиться новий.
   pamiat_perekladu/slovnyk.tsv  — фрагмент ланцюжка ключових слів <TAB> українською;
   pamiat_perekladu/punkty.jsonl — {"o": пункт резолютивної частини, "u": українською};
+  pamiat_perekladu/terminy.tsv  — вираз в оригіналі <TAB> небажаний варіант (регулярні вирази) <TAB> потрібний варіант;
   pamiat_perekladu/nazvy.tsv    — сторони <TAB> українською (лише коли правила нижче дають не те).
 Типові пункти (відхилення позову чи апеляції, судові витрати, скасування рішень) і назви сторін перекладають правила
 цього файла. Правило: якщо бракує хоча б одного фрагмента чи пункту, поле не перекладається зовсім — без суміші мов.
@@ -21,6 +22,9 @@
         p_ua.txt — рядки «N|переклад» з тими самими макросами і СТТ («слід тлумачити так, що»); перевіряє й додає;
         --popry — номери, які додати попри зауваження (після ручної перевірки)
   python3 -I cellar/pereklad.py dodaty ch_ua.jsonl     перевірити переклади ({"o","u","t": "w"|"r"}) і додати в пам'ять
+  python3 -I cellar/pereklad.py perevirka [--riznobii]   уся пам'ять: лапки, пробіли, повтори слів, мішані абетки, залишки макросів
+        і небажані варіанти термінів (pamiat_perekladu/terminy.tsv); --riznobii — ще й різні переклади оригіналів, що
+        відрізняються лише артиклем чи регістром (довідково). Код 1 — є зауваження; ту саму перевірку виконують тести
 """
 import argparse
 import collections
@@ -34,7 +38,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.1.0'
+VERSIIA = '1.2.0'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -861,6 +865,61 @@ def cmd_zlyty(a):
     print(f'додано {dodano}, із зауваженнями {zauv}; без перекладу: {[i for i in range(1, len(od) + 1) if i not in ua] or "немає"}')
 
 
+def terminy(teka=TEKA):
+    f = os.path.join(teka, 'terminy.tsv')
+    if not os.path.exists(f):
+        return []
+    with open(f, encoding='utf-8') as h:
+        r = [x.rstrip('\n').split('\t') for x in h if x.strip() and x[0] != '#']
+    return [(re.compile(o), re.compile(ne), tak) for o, ne, tak in r]
+
+
+# в оригіналі назва в незакритих чи подвійних лапках
+_LAPKY_VYNIATKY = re.compile(r'SafePACK|SafePack|один мільйон підписів')
+
+
+def zauvazhennia(o, u, term):
+    """Зауваження до оформлення й термінів перекладу (числа й напрям висновку звіряє perevirka)."""
+    z = []
+    if u.count('«') != u.count('»') and not _LAPKY_VYNIATKY.search(u):
+        z.append('лапки')
+    if re.search(r'  | [,;]|,,', u):
+        z.append('пробіли')
+    if re.search(r'\b(\w{3,}) \1\b', u):
+        z.append('повтор слова')
+    if re.search(r'статт[юі] 47 статті|@[A-Z]|СТТ|MBI', u):
+        z.append('макрос')
+    if re.search(r'[а-яіїєґ][a-z]|[a-z][а-яіїєґ]', u, re.I):
+        z.append('мішані абетки')
+    z += [f'термін «{m.group(0)}» — потрібно «{tak}»' for ro, ne, tak in term if ro.search(o) for m in [ne.search(u)] if m]
+    return z
+
+
+def riznobii(pary):
+    """Різні переклади оригіналів, що відрізняються лише артиклем, регістром чи розділовими знаками."""
+    d = {}
+    for o, u in pary:
+        k = re.sub(r'\W+', ' ', re.sub(r'\b(?:the|a|an)\b', '', o.lower())).strip()
+        d.setdefault(k, set()).add(u.rstrip(';.').strip().lower())
+    return {k: sorted(v) for k, v in d.items() if len(v) > 1}
+
+
+def cmd_perevirka(a):
+    p, term, n = Pamiat(), terminy(), 0
+    pary = list(p.slova.items()) + list(p.punkty.items())
+    for o, u in pary:
+        z = zauvazhennia(o, u, term)
+        if z:
+            n += 1
+            print(f"[{'; '.join(z)}] {o[:90]} → {u[:140]}")
+    r = riznobii(pary)
+    if a.riznobii:
+        for k, v in r.items():
+            print(f'різні переклади: {k[:80]} → ' + ' | '.join(x[:120] for x in v))
+    print(f'записів {len(pary)}, термінів {len(term)}, зауважень {n}, різних перекладів {len(r)}')
+    return 1 if n else 0
+
+
 def zapysaty(p):
     os.makedirs(p.teka, exist_ok=True)
     with open(os.path.join(p.teka, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
@@ -888,8 +947,11 @@ def main():
     x.add_argument('portsiia'); x.add_argument('pereklad'); x.add_argument('--popry', default='', help='номери через кому')
     x = sp.add_parser('dodaty')
     x.add_argument('fajl'); x.add_argument('--popry', action='store_true', help='додати попри зауваження (після перевірки очима)')
+    x = sp.add_parser('perevirka')
+    x.add_argument('--riznobii', action='store_true')
     a = ap.parse_args()
-    {'stan': cmd_stan, 'cherha': cmd_cherha, 'dodaty': cmd_dodaty, 'portsiia': cmd_portsiia, 'zlyty': cmd_zlyty}[a.k](a)
+    sys.exit({'stan': cmd_stan, 'cherha': cmd_cherha, 'dodaty': cmd_dodaty, 'portsiia': cmd_portsiia, 'zlyty': cmd_zlyty,
+              'perevirka': cmd_perevirka}[a.k](a))
 
 
 if __name__ == '__main__':
