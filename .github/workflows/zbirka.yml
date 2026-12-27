@@ -121,6 +121,7 @@ jobs:
       - name: Індекс
         run: python3 -I cellar/zbir.py indeks --vyhid vydannia
       - name: Звірка з EUR-Lex
+        id: zvirka
         continue-on-error: true
         env:
           EURLEX_KORYSTUVACH: ${{ secrets.EURLEX_KORYSTUVACH }}
@@ -129,7 +130,11 @@ jobs:
           if [ -z "$EURLEX_KORYSTUVACH" ]; then echo "секретів EUR-Lex немає — звірку пропущено"; exit 0; fi
           # повна звірка (≈400 викликів) — разом із повним переліком; щотижнева — останні 3 роки справ (≈60 викликів)
           if [ "$REZHYM" = povnyi ]; then Z=""; else Z="--z-roku $(( $(date +%Y) - 3 ))"; fi
-          python3 -I cellar/eurlex.py zvirka --perelik robocha/perelik.jsonl.gz --vyhid vydannia/zvirka-eurlex.json --meta vydannia/meta.json $Z
+          # збій звірки реліз не зупиняє, але його причину й дату останньої вдалої звірки видно в meta.json і в підсумку запуску
+          mkdir -p "$RUNNER_TEMP/zvirka"
+          gh release download shar-cellar -p zvirka-eurlex.json -D "$RUNNER_TEMP/zvirka" --clobber || true
+          python3 -I cellar/eurlex.py zvirka --perelik robocha/perelik.jsonl.gz --vyhid vydannia/zvirka-eurlex.json --meta vydannia/meta.json \
+            --poperednia "$RUNNER_TEMP/zvirka/zvirka-eurlex.json" $Z
       - name: Регресійні приклади (перед публікацією)
         # cjeu.py на щойно зібраному індексі: 8 стабільних прикладів і кількості; за збою реліз не оновлюється
         run: python3 -I tests/pryklady.py --teka vydannia --robocha "$RUNNER_TEMP/pryklady"
@@ -159,6 +164,13 @@ jobs:
           N=$(python3 -c "import json; m=json.load(open('vydannia/meta.json')); print(m['rishen'], m['zibrano'])")
           gh release edit shar-cellar --notes "Індекс рішень Суду і Загального суду ЄС з відкритих даних CELLAR. Рішень і дата збірки: $N. Джерело: Бюро публікацій ЄС (CELLAR, EUR-Lex), © Європейський Союз; тексти рішень — Суд ЄС."
           echo "### Індекс опубліковано: $N" >> "$GITHUB_STEP_SUMMARY"
+      - name: Звірка з EUR-Lex не вдалася (реліз опубліковано)
+        # Останній крок: індекс уже в релізі, а запуск позначається неуспішним, щоб збій звірки помітили «Сторож Judex» і
+        # сповіщення GitHub (20–27.12.2026 три збірки поспіль були «успішні» без звірки). Збірку повторювати не треба.
+        if: steps.zvirka.outcome == 'failure'
+        run: |
+          echo "::error::Індекс опубліковано, але повноту за EUR-Lex не перевірено — причина в кроці «Звірка з EUR-Lex» і в meta.json (zvirka_eurlex.prychyna)"
+          exit 1
 
   dali:
     needs: teksty

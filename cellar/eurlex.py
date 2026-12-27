@@ -74,6 +74,18 @@ def _oblikovi():
     return k, p
 
 
+def _opys_vidpovidi(kod, adresa, zah):
+    """Стан відповіді для журналу: код HTTP, куди переспрямовано, тип і ознаки захисту сайту. Без них порожню відповідь
+    (27.12.2026: «не XML: b''») не відрізнити від відмови в доступі."""
+    ch = [f'HTTP {kod}']
+    if adresa and adresa != ADRESA:
+        ch.append('переспрямовано на ' + adresa.split('?')[0])
+    for k in ('content-type', 'server', 'x-amzn-waf-action', 'x-cache', 'retry-after'):
+        if zah.get(k):
+            ch.append(f'{k}: {zah.get(k)}')
+    return '; '.join(ch)
+
+
 def _bez_sekretiv(t):
     for s in _oblikovi():
         if s:
@@ -170,6 +182,7 @@ class Klient:
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
                 dani = r.read()
+                opys = _opys_vidpovidi(r.status, r.geturl(), r.headers)
         except urllib.error.HTTPError as e:
             dani = e.read() or b''
             try:
@@ -179,13 +192,13 @@ class Klient:
             except PomylkaEurlex as pe:
                 raise PomylkaEurlex(_bez_sekretiv(f'HTTP {e.code}: {pe}'))
             except ET.ParseError:
-                raise PomylkaEurlex(_bez_sekretiv(f'HTTP {e.code}: {dani[:300]!r}'))
+                raise PomylkaEurlex(_bez_sekretiv(f'{_opys_vidpovidi(e.code, e.geturl(), e.headers or {})}: {dani[:300]!r}'))
         try:
             return rozibraty(dani)
         except PomylkaEurlex as pe:
             raise PomylkaEurlex(_bez_sekretiv(str(pe)))
         except ET.ParseError:
-            raise PomylkaEurlex(_bez_sekretiv(f'не XML: {dani[:300]!r}'))
+            raise PomylkaEurlex(_bez_sekretiv(f'не XML ({opys}): {dani[:300]!r}'))
 
 
 def _korotko(v, skilky=5):
@@ -335,6 +348,31 @@ def cmd_zvirka(a):
     return 3 if obirvano else 0
 
 
+def zapysaty_zbii(shliakh_meta, prychyna, poperednia=None):
+    """Звірка не вдалася: у meta.json — «не перевірено» зі справжньою причиною й датою останньої вдалої звірки (файл
+    zvirka-eurlex.json попереднього релізу); у GitHub Actions — ще й попередження в підсумку запуску. Реліз це не зупиняє."""
+    ostannia = ''
+    if poperednia and os.path.exists(poperednia):
+        try:
+            p = json.load(open(poperednia, encoding='utf-8'))
+            ostannia = '' if p.get('obirvano') else p.get('chas', '')
+        except (ValueError, AttributeError):
+            pass
+    if shliakh_meta and os.path.exists(shliakh_meta):
+        m = json.load(open(shliakh_meta, encoding='utf-8'))
+        m['zvirka_eurlex'] = {'stan': 'ne_perevireno', 'prychyna': 'збій звірки: ' + prychyna[:300],
+                              'chas': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                              **({'ostannia_vdala': ostannia} if ostannia else {})}
+        json.dump(m, open(shliakh_meta, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        t = 'Звірка повноти з EUR-Lex не вдалася: ' + ' '.join(prychyna[:300].split()) + (
+            f' (остання вдала — {ostannia[:10]})' if ostannia else '')
+        print('::warning title=EUR-Lex::' + t.replace('%', '%25'))
+        if os.environ.get('GITHUB_STEP_SUMMARY'):
+            with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
+                f.write(f'### {t}\n')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
@@ -351,13 +389,16 @@ def main():
     p.add_argument('--perelik', default='robocha/perelik.jsonl.gz')
     p.add_argument('--vyhid', default='zvirka-eurlex.json')
     p.add_argument('--meta', help='meta.json, куди дописати підсумок звірки')
+    p.add_argument('--poperednia', help='zvirka-eurlex.json попереднього релізу — для дати останньої вдалої звірки, якщо ця не вдасться')
     p.add_argument('--z-roku', type=int, help='звіряти лише роки справ від цього (тижнева звірка — останні 3 роки)')
     p.add_argument('--maks-vyklykiv', type=int, default=500)
     a = ap.parse_args()
     try:
         sys.exit({'test': cmd_test, 'poshuk': cmd_poshuk, 'zvirka': cmd_zvirka}[a.cmd](a))
-    except PomylkaEurlex as e:
+    except (PomylkaEurlex, OSError) as e:       # OSError — зокрема обрив з'єднання й тайм-аут
         print(f'ПОМИЛКА: {e}', file=sys.stderr)
+        if a.cmd == 'zvirka':
+            zapysaty_zbii(a.meta, _bez_sekretiv(str(e)) if os.environ.get('EURLEX_PAROL') else str(e), a.poperednia)
         sys.exit(2)
 
 
