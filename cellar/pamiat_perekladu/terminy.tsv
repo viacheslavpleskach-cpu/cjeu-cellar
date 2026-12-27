@@ -191,3 +191,4 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)withholding tax|tax(?:ed|ation)? at source	(?i)біля джерела	у джерела виплати
 (?i)special protection area	(?i)спеціальн\w+ (?:природо)?охоронн\w+ територ|особлив\w+ природоохоронн\w+ зон	особлива природоохоронна територія
 (?i)laws, regulations and administrative provisions|législatives, réglementaires et administratives	(?i)(?:регуляторн|регламентарн|підзаконн)\w+ (?:і|та) адміністративн	закони, підзаконні акти та адміністративні положення
+(?i)in itself|in themselves	(?i)\bсам[аеі]? по собі	сам (сама, саме, самі) собою
