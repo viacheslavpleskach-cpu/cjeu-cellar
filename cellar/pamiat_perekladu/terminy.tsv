@@ -194,3 +194,4 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)in itself|in themselves	(?i)\bсам[аеі]? по собі	сам (сама, саме, самі) собою
 (?i)rural development	(?i)сільськ\w+ район	розвиток сільських територій
 \bArticles? [\d(), and]+ EC\b	Договор\w* про ЄС\b	Договір про заснування Європейського Співтовариства
+(?i)\bpackag|\bpackets?\b	(?i)(?<!\w)пакованн	упаковка
