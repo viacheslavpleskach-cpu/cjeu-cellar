@@ -109,6 +109,13 @@ class NazvaCellar(unittest.TestCase):
         self.assertEqual(self.nazva("J#A v B.#Request for a preliminary ruling from the Tribunalul Olt.#Case C-1/20.",
                                     "A#A contre B.#Demande de décision préjudicielle, introduite par le Tribunalul Olt.#Affaire C-1/20.")[2], "")
 
+    def test_kompaniia_t_2_ne_nomer_spravy(self):
+        """«T - 2 družba …» — сторона, а не номер справи: номер завжди з роком (C-562/23, C-164/25; 27.12.2026)."""
+        self.assertEqual(self.nazva("J.#T - 2 družba d.o.o. v TELEKOM SLOVENIJE, d.d.#Telecommunications.#Case C-164/25.")[1:3],
+                         ("T - 2 družba d.o.o. v TELEKOM SLOVENIJE, d.d.", "Telecommunications."))
+        for sprava in ("T-2/14.", "C - 5 / 60.", "Joined Cases T-1/20 and T-2/20."):
+            self.assertEqual(self.nazva(f"J.#A v B.#Taxation.#{sprava}")[2], "Taxation.", sprava)
+
     def test_stattia_19_lyshe_teu(self):
         rx = zbir.ZMIST["sudova_vlada"]
         for t in ("Second subparagraph of Article 19(1) TEU", "Article 19(1), second subparagraph, TEU", "Article 19(1) TEU"):

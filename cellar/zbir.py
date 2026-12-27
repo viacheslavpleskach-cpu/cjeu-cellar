@@ -640,7 +640,7 @@ def spravy_z_nazvy(t, celex):
 
 
 # Частина назви з номером справи: «Case C-…», «Joined Cases …», «Affaire …», зрідка — лише «C-384/19.»
-_CHASTYNA_SPRAVA = re.compile(r'^(?:cases?|joined|affaires?|jointes)\b|^[CT]\s*[-\u2010\u2011\u2013]\s*\d', re.I)
+_CHASTYNA_SPRAVA = re.compile(r'^(?:cases?|joined|affaires?|jointes)\b|^[CT]\s*[-\u2010\u2011\u2013]\s*\d+\s*/\s*\d', re.I)
 # Рядок про звернення національного суду — не ключові слова. У джерелі трапляються описки: «Reuqet», «Rquests», «prelimary».
 _CHASTYNA_ZAPYT = re.compile(r'^(?:Re?[a-z]{3,8}|Demandes?)\b.{0,12}\b(?:prelim\w*\s+ruling|d[ée]cision\s+pr[ée]judicielle)', re.I)
 _TYRE_LANTSIUZHKA = re.compile(r'\s[\u2013\u2014-]\s')
