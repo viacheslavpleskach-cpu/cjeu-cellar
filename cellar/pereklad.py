@@ -110,7 +110,7 @@ def _storony():
     dod('Європейський Парламент', 'Європейського Парламенту', 'European Parliament', 'Parlement européen')
     dod('Парламент', 'Парламенту', 'Parliament', 'Parlement')
     e = 'Відомство Європейського Союзу з інтелектуальної власності (EUIPO)', 'Відомства Європейського Союзу з інтелектуальної власності (EUIPO)'
-    dod(*e, 'European Union Intellectual Property Office', 'European Union Intellectual Property Office (EUIPO)', 'EUIPO',
+    dod(*e, 'European Union Intellectual Property Office', 'European Intellectual Property Office (EUIPO)', 'European Union Intellectual Property Office (EUIPO)', 'EUIPO',
         "Office de l'Union européenne pour la propriété intellectuelle", "Office de l'Union européenne pour la propriété intellectuelle (EUIPO)")
     dod('Єдина рада з урегулювання (SRB)', 'Єдиної ради з урегулювання (SRB)', 'Single Resolution Board', 'Single Resolution Board (SRB)',
         'Conseil de résolution unique', 'Conseil de résolution unique (CRU)', 'SRB', 'CRU')
@@ -118,13 +118,20 @@ def _storony():
         'Banque centrale européenne', 'Banque centrale européenne (BCE)', 'BCE')
     dod('Європейський інвестиційний банк', 'Європейського інвестиційного банку', 'European Investment Bank', 'European Investment Bank (EIB)',
         "Banque européenne d'investissement", "Banque européenne d'investissement (BEI)", 'EIB', 'BEI')
-    dod('Європейська служба зовнішніх справ (EEAS)', 'Європейської служби зовнішніх справ (EEAS)', 'European External Action Service',
+    dod('Європейська служба зовнішньої діяльності (EEAS)', 'Європейської служби зовнішньої діяльності (EEAS)', 'European External Action Service',
         'European External Action Service (EEAS)', 'EEAS', "Service européen pour l'action extérieure", "Service européen pour l'action extérieure (SEAE)", 'SEAE')
     dod('Європейська прокуратура', 'Європейської прокуратури', "European Public Prosecutor's Office", 'Parquet européen')
     dod('Європейська рада', 'Європейської ради', 'European Council', 'Conseil européen')
     dod('Європейський комітет регіонів', 'Європейського комітету регіонів', 'European Committee of the Regions', 'Comité européen des régions')
     dod('Європейський економічний і соціальний комітет', 'Європейського економічного і соціального комітету', 'European Economic and Social Committee',
-        'Comité économique et social européen')
+        'Comité économique et social européen', 'Comité économique et social européen (CESE)', 'European Economic and Social Committee (EESC)', 'CESE', 'EESC')
+    dod('Європейська рада із захисту даних (EDPB)', 'Європейської ради із захисту даних (EDPB)', 'European Data Protection Board', 'European Data Protection Board (EDPB)',
+        'Comité européen de la protection des données')
+    dod('Європейський фонд миру (EPF)', 'Європейського фонду миру (EPF)', 'European Peace Facility', 'European Peace Facility (EPF)')
+    dod('Європейське бюро з підтримки притулку (EASO)', 'Європейського бюро з підтримки притулку (EASO)', 'European Asylum Support Office',
+        'European Asylum Support Office (EASO)', "Bureau européen d'appui en matière d'asile (EASO)")
+    dod('Центр перекладів для органів Європейського Союзу (CdT)', 'Центру перекладів для органів Європейського Союзу (CdT)', 'CdT',
+        "Centre de traduction des organes de l'Union européenne", "Centre de traduction des organes de l'Union européenne (CdT)")
     dod('Європейська рахункова палата', 'Європейської рахункової палати', 'European Court of Auditors', 'Cour des comptes européenne', 'Cour des comptes', 'Court of Auditors')
     dod('Європейський інспектор із захисту даних', 'Європейського інспектора із захисту даних', 'European Data Protection Supervisor',
         'European Data Protection Supervisor (EDPS)', 'Contrôleur européen de la protection des données')
@@ -238,6 +245,9 @@ def _bez_artyklia(x):
     return re.sub(r"^(?:(?:the|The|la|La|le|Le|les|Les)\s+|[lL]')(?=\S)", '', x)
 
 
+_MOVA = {'en': False}           # мова пункту, який розбирає _odyn: в англійському тексті «La», «Les», «L'» — частина назви
+
+
 def imia(x, v=0, suvoro=True):
     """Сторона в називному (0) чи родовому (1) відмінку; компанії й особи — латиницею; None — невідома загальна назва."""
     y = _bez_artyklia(x)
@@ -253,6 +263,8 @@ def imia(x, v=0, suvoro=True):
         return None
     if suvoro and (_ZAHALNI.search(re.sub(r'\([^)]*\)', '', y)) or not re.match(r'[\w\u00ab"\']', y) or (y[:1].islower() and not re.match(r'[a-z]+[A-Z]', y)) or len(y) > 120):
         return None
+    if re.match(r"(?:The|La|Le|Les)\s+[A-Z\u00c0-\u00dd]|L'[A-Z\u00c0-\u00dd]" if _MOVA['en'] else r"L'Or\u00e9al\b|La Banque postale\b", x.replace('\u2019', "'").strip()):    # артикль — частина назви («L'Oréal», «La Banque postale»; 1.4.5)
+        return x.strip()
     return y
 
 
@@ -423,6 +435,7 @@ def _odna_storona(x):
 def _odyn(t):
     k = t[-1] if t[-1:] in '.;' else ''
     x = t.rstrip('.; ') + ('.' if re.search(r'(?:' + _FORMA + r')\.?[;.]?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else '')
+    _MOVA['en'] = bool(re.match(r'(?:Orders|Declares|Dismisses|Annuls|Sets aside|Joins|Refers)\b', x))
     u = _odna_storona(x) or _shablon(x) or vytraty_ua(x)
     return u.rstrip('.') + k if u and k == '.' else u + k if u else None
 

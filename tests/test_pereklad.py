@@ -42,6 +42,12 @@ class Pereklad(unittest.TestCase):
         self.assertIn('несуть', p.shablon('Orders the United States of America to bear its own costs.'))
         self.assertIn('несуть', p.shablon('Orders Diesel SpA, Apple Inc. and the European Commission to bear their own costs.'))
 
+    def test_artykl_u_nazvi(self):
+        self.assertEqual(p.shablon('Orders L\u2019Oréal to pay the costs.'), "L'Oréal несе судові витрати.")
+        self.assertIn('судові витрати Les Mousquetaires SAS', p.shablon('Orders the European Commission to bear its own costs and to pay those incurred by Les Mousquetaires SAS.'))
+        self.assertEqual(p.shablon('La Gmina Kosakowo est condamnée aux dépens.'), 'Gmina Kosakowo несе судові витрати.')
+        self.assertIn('зовнішньої діяльності', p.shablon('Orders the European External Action Service (EEAS) to pay the costs.'))
+
     def test_kryta_koma(self):
         o, u = 'Article 6 of Directive 2008/115 must be interpreted', dict((k, t) for k, _, t in p.makrosy())['@Aret']
         self.assertIn('кома після назви акта', p.zauvazhennia(o, f'Статтю 6 Директиви {u} слід тлумачити', []))
