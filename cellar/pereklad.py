@@ -42,7 +42,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.4.3'
+VERSIIA = '1.4.4'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -1131,14 +1131,17 @@ def zhornuty(t, mk):
 
 
 # назви актів, що закінчуються незакритим зворотом («… зі змінами, внесеними …», «… якою скасовано …»), — після них кома потрібна
-VIDKRYTI = set('@Aaml @Aavt @Abzp @Acrp @Adub @Aeaw @Aepr @Apsd1 @Apsd2 @Arem @Aret @Arux @Astrok @Aucp @Avde @U119 @U145 @U208 @U269'.split())
+VIDKRYTI = set('@Aaml @Aavt @Abzp @Acrp @Adub @Aeaw @Aepr @Apsd1 @Apsd2 @Arem @Aret @Arux @Astrok @Aucp @Avde @U119 @U145 @U208 @U269 '
+               '@B833 @Bmkd @Bpovp @Brest @Bshlu @Btre @Bvykr'.split())
 
 
 def komy(t, mk):
     """Зайва кома між назвою акта («… про спільну систему податку на додану вартість») і продовженням речення."""
     for k, _, u in mk:
         if k not in VIDKRYTI and u in t:
-            t = re.sub(re.escape(u) + r', (?=(?:слід тлумачити|і|й|та|[ув] поєднанні|[ув] світлі|не застосову\w+|зі змінами)\b)', lambda m: u + ' ', t)
+            # «Поняття «…», що міститься в … Директиви …, слід» — кома закриває зворот після назви поняття, а не стоїть після назви акта
+            t = re.sub(r'(^Поняття «[^»]+», [^,]*)?' + re.escape(u) + r', (?=(?:слід тлумачити|і|й|та|[ув] поєднанні|[ув] світлі|не застосову\w+|зі змінами)\b)',
+                       lambda m: m[0] if m[1] else u + ' ', t)
     return t
 
 

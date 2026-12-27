@@ -117,6 +117,9 @@ class Pereklad(unittest.TestCase):
         self.assertIn('на додану вартість слід', p.rozhornuty('Статтю 2 Директиви @Apdv, СТТ вона', mk))
         self.assertIn('на додану вартість, статтю', p.rozhornuty('Статтю 2 Директиви @Apdv, статтю 3 і', mk))
         self.assertIn('без громадянства, слід', p.rozhornuty('Статтю 2 Регламенту @Adub, СТТ вона', mk))   # незакритий зворот
+        self.assertIn('іншій державі-члені, слід', p.rozhornuty('Статтю 2 Директиви @Bpovp, СТТ вона', mk))
+        self.assertIn('ЄЕС, слід', p.rozhornuty('Поняття «кредит», що міститься в статті 3 Директиви @Bkred, СТТ воно', mk))
+        self.assertIn('ЄЕС слід', p.rozhornuty('Статтю 3 Директиви @Bkred, СТТ вона', mk))
 
     def test_posylannia(self):
         o = 'Article 6(1)(c) and Article 5(2) of Directive 2016/343 apply.'

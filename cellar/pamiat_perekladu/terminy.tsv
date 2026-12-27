@@ -26,7 +26,7 @@ Articles? \d+(?:\(\d+\))? EC\b(?! \d)	стат\w+ [\d, і]+\[?Д[ЄЕ]С\b	До�
 (?i)distort|dénaturation	(?i)викривл|перекруч	спотворення
 (?i)statement of reasons|state reasons	(?i)навести підстави|обґрунтуванн	мотивування
 (?i)\bdiscretion\b	(?i)дискреці[яїює]	свобода розсуду (margin of discretion — межі розсуду; discretionary power — дискреційне повноваження)
-(?is)^(?!.*general interest).*public interest	(?i)(?:публічн|загальн)\w+ інтерес	суспільний інтерес
+(?is)^(?!.*(?:general interest|intérêt général)).*(?:public interest|intérêt public)	(?i)(?:публічн|загальн)\w+ інтерес	суспільний інтерес
 (?i)interested part(?:y|ies)	(?i)заінтересован\w+ ос[іо]б	заінтересована сторона
 (?i)internal review	(?i)(?:запит|прохан)\w* про внутрішн	заява про внутрішній перегляд
 (?i)investigation order	(?i)ордер\w* на проведення розслідування	європейський ордер на розслідування
@@ -49,7 +49,7 @@ Members? of (?:the )?(?:European )?Parliament	(?i)член\w* (?:Європей�
 (?i)support scheme	(?i)\bсхем\w* (?:\w+ )?підтрим	програма підтримки
 (?i)right (?:of|to) deduct|deduct.{0,60}(?:VAT|value added tax|input tax)	(?i)відрахуван(?!\w+ із? )	вирахування
 (?i)seller or supplier	(?i)продав\w+ чи постач	продавець або постачальник
-(?i)\bseat\b|registered office	(?i)\bосід[ок]	місцезнаходження
+(?i)\bseat\b|registered office|(?:not|is|are|was|were|person|provider|undertaking|company|operator)s? established (?:in|on)	(?i)\bосід[ок]	місцезнаходження
 (?i)genuine use	(?i)справжн\w+ використ	реальне використання
 (?i)relevant public	(?i)релевантн\w+ громадськ|відповідн\w+ публік	відповідне коло споживачів
 (?i)communication to the public	(?i)доведен\w+ до загального|сповіщення для загального	публічне сповіщення
@@ -62,3 +62,5 @@ excise dut|droits? d.accise	(?i)акцизн\w+ зб[оі]р	акцизний п
 (?i)meaning|au sens|for the purposes? of	(?i)\b[ву] значенні\b	у розумінні
 .	(?i)\bпункт\w* «\w+»(?:\(\w+\))?(?:(?:,| і| та|–| –) ?«\w+»)* (?:останн\w+ )?абзац\w*(?: \w+)? пункт	підпункт «a» абзацу першого пункту 2 статті …
 .	(?i)підпункт\w* «\w+»(?:\(\w+\))?(?:(?:,| і| та|–| –) ?«\w+»)* (?:останн\w+ )?абзац\w*(?: \w+)? статт	пункт «a» абзацу першого статті … (без нумерованого пункту)
+.	(?i)\bінш(?:ий|а|е|і|ої|ого|ому|ій|у|ою|им|их|ими) ніж\b	інший, ніж (з комою)
+integrity, sovereignty|intégrité territoriale	загрожують їм (?:та |[ув] частині)	загрожують їм, (кома після назви акта)
