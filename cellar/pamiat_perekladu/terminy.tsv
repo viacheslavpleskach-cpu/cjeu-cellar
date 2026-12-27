@@ -66,3 +66,6 @@ excise dut|droits? d.accise	(?i)акцизн\w+ зб[оі]р	акцизний п
 integrity, sovereignty|intégrité territoriale	загрожують їм (?:та |[ув] частині)	загрожують їм, (кома після назви акта)
 (?i)locus standi|\bstanding (?:to|of)\b	(?i)правоздатн	право на звернення до суду (locus standi)
 EEAS|European External Action Service	(?i)зовнішніх (?:справ|дій)	Європейська служба зовнішньої діяльності
+(?is)^(?!.*people.s banks).*\bestablished in\b	(?i), заснован\w+ [ву] (?!форм|межах|рамках|\d)	що має місцезнаходження в …
+(?i)public policy	(?i)громадськ\w+ поряд	публічний порядок
+(?i)public security	(?i)публічн\w+ безпек	громадська безпека

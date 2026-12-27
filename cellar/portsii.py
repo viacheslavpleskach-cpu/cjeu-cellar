@@ -345,7 +345,7 @@ def cmd_vychytano(a):
             h.writelines(riadky)
         b = io.StringIO()
         with contextlib.redirect_stdout(b):
-            pereklad.cmd_zlyty(argparse.Namespace(portsiia=baza + '.jsonl', pereklad=baza + '_zvedeno.txt', popry=a.popry))
+            pereklad.cmd_zlyty(argparse.Namespace(portsiia=baza + '.jsonl', pereklad=baza + '_zvedeno.txt', popry=a.popry, komy=False))
         print(b.getvalue().split('; без перекладу')[0])
     pam = pereklad.Pamiat()
     v, inshi = vychytani(pam), []

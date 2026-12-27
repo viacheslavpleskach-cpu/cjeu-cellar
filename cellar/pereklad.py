@@ -1192,14 +1192,15 @@ def rozkryty(riadky, postiini=None):
     return vyhid
 
 
-def rozhornuty(t, mk):
+def rozhornuty(t, mk, bez_zaivykh=True):
+    """bez_zaivykh=False — ком після назв актів не чіпати (виправлення суцільної вичитки, з 1.4.5)."""
     t = t.replace('СТТ', 'слід тлумачити так, що')
     for k, _, u in sorted(mk, key=lambda m: -len(m[0])):
         t = t.replace(k, u)
     if re.search(r'@[A-Z]\w', t):
         raise SystemExit(f"невідомий макрос: {t[t.index('@'):][:30]}")
     t = re.sub(r'\b((?:Європейського Парламенту і )?Ради|Комісії) \1(?= )', r'\1', t)      # «Директиви Ради @Apdv»: установа вже є в макросі (1.4.2)
-    return komy(t, mk)
+    return komy(t, mk) if bez_zaivykh else t
 
 
 def cmd_portsiia(a):
@@ -1238,7 +1239,7 @@ def cmd_zlyty(a):
     ua, popry = {}, {int(x) for x in a.popry.split(',') if x}
     with open(a.pereklad, encoding='utf-8') as f:
         for n, t in rozkryty(f):
-            ua[n] = rozhornuty(t, mk)
+            ua[n] = rozhornuty(t, mk, getattr(a, 'komy', True))
     for n, u in ua.items():
         x = od[n - 1]
         z = perevirka(x['o'], u, x['t'])

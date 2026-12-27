@@ -123,6 +123,7 @@ class Pereklad(unittest.TestCase):
     def test_komy(self):
         mk = p.makrosy()
         self.assertIn('на додану вартість слід', p.rozhornuty('Статтю 2 Директиви @Apdv, СТТ вона', mk))
+        self.assertIn('на додану вартість, слід', p.rozhornuty('Статтю 2 Директиви @Apdv, СТТ вона', mk, False))     # виправлення вичитки
         self.assertIn('на додану вартість, статтю', p.rozhornuty('Статтю 2 Директиви @Apdv, статтю 3 і', mk))
         self.assertIn('без громадянства, слід', p.rozhornuty('Статтю 2 Регламенту @Adub, СТТ вона', mk))   # незакритий зворот
         self.assertIn('іншій державі-члені, слід', p.rozhornuty('Статтю 2 Директиви @Bpovp, СТТ вона', mk))
