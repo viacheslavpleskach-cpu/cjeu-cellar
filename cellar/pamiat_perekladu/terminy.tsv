@@ -21,3 +21,35 @@ OLAF|Anti-Fraud	(?i)європейськ\w+ (?:офіс|управлінн|бю�
 Articles? \d+(?:\(\d+\))? EC\b(?! \d)	стат\w+ [\d, і]+\[?Д[ЄЕ]С\b	Договору про ЄС (ДЄС — лише для TEU)
 (?i)overriding (?:reason|requirement)|raisons? impérieuses?	(?i)нагальн\w+ (?:потреб|причин|підстав)	імперативна підстава суспільного інтересу
 (?i)\blump sum|somme forfaitaire	(?i)одноразов	паушальна сума
+(?i)right to be heard|droit d.être entendu	(?i)бути (?:вислухан|почут)	право бути заслуханим
+(?i)rights of (?:the )?defence|droits de la défense	(?i)\bправ(?:о|а|у|ом|ами|ах)? захисту\b	право на захист
+(?i)distort|dénaturation	(?i)викривл|перекруч	спотворення
+(?i)statement of reasons|state reasons	(?i)навести підстави|обґрунтуванн	мотивування
+(?i)\bdiscretion\b	(?i)дискреці[яїює]	свобода розсуду (margin of discretion — межі розсуду; discretionary power — дискреційне повноваження)
+(?is)^(?!.*general interest).*public interest	(?i)(?:публічн|загальн)\w+ інтерес	суспільний інтерес
+(?i)interested part(?:y|ies)	(?i)заінтересован\w+ ос[іо]б	заінтересована сторона
+(?i)internal review	(?i)(?:запит|прохан)\w* про внутрішн	заява про внутрішній перегляд
+(?i)investigation order	(?i)ордер\w* на проведення розслідування	європейський ордер на розслідування
+(?i)issuing judicial authorit	(?i)судов\w+ орган\w* видачі	судовий орган, що видав ордер
+(?i)executing judicial authorit	(?i)судов\w+ орган\w* виконання	судовий орган, що виконує ордер
+(?i)issuing (?:Member )?State	(?i)держав\w*(?:-член\w*)?, що видал	держава-член видачі
+(?i)executing (?:Member )?State	(?i)держав\w*(?:-член\w*)?, що викону	держава-член виконання
+(?is)^(?!.*(?:surrender|issu)).*extradit	(?i)\bвидач	екстрадиція
+(?i)residence permit	(?i)посвідк\w* (?:ЄС )?на	дозвіл на проживання
+Staff Regulations	(?i)положен\w+ про персонал	Статут службовців
+(?i)temporary staff	(?i)тимчасов\w+ працівник	тимчасовий службовець
+(?i)contract staff	(?i)(?:працівник|службов)\w* за контрактом|договірн\w+ (?:персонал|працівник)	контрактний службовець
+Members? of (?:the )?(?:European )?Parliament	(?i)член\w* (?:Європейськ\w+ )?Парламент	депутат Європейського Парламенту
+(?i)psychological harassment	(?i)психологічн\w+ (?:домаган|переслід)	психологічне цькування
+(?i)self-employ	(?i)(?:самостійн|незалежн)\w+ (?:комерц|діяльн|працівн|професійн\w+ діяльн|економічн\w+ діяльн)	самозайнятий
+(?i)posted workers?|posting of workers	(?i)направлен\w+ працівник	відряджений працівник
+(?i)dominant (?:position|undertaking)	(?i)домінівн|домінантн\w+ підприєм	домінуюче становище
+(?i)existing aid	(?i)наявн\w+ (?:програм\w+ )?допом	чинна допомога
+(?is)\baid\b.*recover|recover.*\baid\b	(?i)стягненн\w+ (?:[\w\-]+ ){0,3}допомог	повернення допомоги
+(?i)support scheme	(?i)\bсхем\w* (?:\w+ )?підтрим	програма підтримки
+(?i)right (?:of|to) deduct|deduct.{0,60}(?:VAT|value added tax|input tax)	(?i)відрахуван(?!\w+ із? )	вирахування
+(?i)seller or supplier	(?i)продав\w+ чи постач	продавець або постачальник
+(?i)\bseat\b|registered office	(?i)\bосід[ок]	місцезнаходження
+(?i)genuine use	(?i)справжн\w+ використ	реальне використання
+(?i)relevant public	(?i)релевантн\w+ громадськ|відповідн\w+ публік	відповідне коло споживачів
+(?i)communication to the public	(?i)доведен\w+ до загального|сповіщення для загального	публічне сповіщення
