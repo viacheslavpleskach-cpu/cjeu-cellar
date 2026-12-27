@@ -188,3 +188,4 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)burden of proving	(?i)тягар\w* доведення	тягар доказування
 (?i)family benefits	(?i)сімейн\w+ допомог	сімейні виплати
 (?i)transfers? of undertakings	(?i)передач\w+ підприємств	передання підприємств
+(?i)withholding tax|tax(?:ed|ation)? at source	(?i)біля джерела	у джерела виплати
