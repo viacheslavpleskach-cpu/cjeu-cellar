@@ -54,3 +54,4 @@ Members? of (?:the )?(?:European )?Parliament	(?i)член\w* (?:Європей�
 (?i)relevant public	(?i)релевантн\w+ громадськ|відповідн\w+ публік	відповідне коло споживачів
 (?i)communication to the public	(?i)доведен\w+ до загального|сповіщення для загального	публічне сповіщення
 (?i)\bimplementing (?:regulation|decision|directive|act)|(?:règlement|décision|directive|acte)s? d.exécution	(?i)\bвиконавч\w+ (?:регламент|рішен|директив|акт)	імплементаційний (Implementing Regulation — Імплементаційний регламент)
+(?i)food supplement|compléments? alimentaire	(?i)харчов\w* добав	дієтична добавка
