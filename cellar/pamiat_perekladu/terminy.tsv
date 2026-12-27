@@ -48,7 +48,7 @@ Members? of (?:the )?(?:European )?Parliament	(?i)член\w* (?:Європей�
 (?is)\baid\b.*recover|recover.*\baid\b	(?i)стягненн\w+ (?:[\w\-]+ ){0,3}допомог	повернення допомоги
 (?i)support scheme	(?i)\bсхем\w* (?:\w+ )?підтрим	програма підтримки
 (?i)right (?:of|to) deduct|deduct.{0,60}(?:VAT|value added tax|input tax)	(?i)відрахуван(?!\w+ із? )	вирахування
-(?i)seller or supplier	(?i)продав\w+ чи постач	продавець або постачальник
+(?i)seller or supplier	(?i)продав\w+ (?:чи постач|(?:чи|або) надавач)	продавець або постачальник
 (?i)\bseat\b|registered office|(?:not|is|are|was|were|person|provider|undertaking|company|operator)s? established (?:in|on)	(?i)\bосід[ок]	місцезнаходження
 (?i)genuine use	(?i)справжн\w+ використ	реальне використання
 (?i)relevant public	(?i)релевантн\w+ громадськ|відповідн\w+ публік	відповідне коло споживачів
