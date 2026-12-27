@@ -22,6 +22,9 @@
   python3 -I cellar/portsii.py vychytka 1 --meta cellar-meta.sqlite --robota ../robota [--kb 80]
         невичитані одиниці рішень: спершу значення 1 і 3, далі решта, найцитованіші першими; v1.jsonl — одиниці,
         v1_1.txt, v1_2.txt… — «N w|оригінал» і рядок «  = переклад» (назви актів, однакові з макросом в обох мовах, згорнуто)
+  python3 -I cellar/portsii.py vychytka 5 --vybirka 300 --meta cellar-meta.sqlite --robota ../robota
+        вибіркова вичитка решти (без значення 1 і 3): 300 випадкових невичитаних одиниць, вибір визначає номер частини; скільки
+        з них виправлено, vychytano записує у vybirka.tsv, а lyshylosia показує частку з межами 95 %
   python3 -I cellar/portsii.py vychytano 1 --meta cellar-meta.sqlite --robota ../robota [--krim 5,17] [--popry 9]
         виправлення — v1_ua.txt: «N|новий переклад» або «N:старе=>нове» (старе трапляється в перекладі рівно раз; рядків з
         тим самим N може бути кілька); решту одиниць частини, крім --krim, позначає вичитаними і показує, скільки лишилося
@@ -34,6 +37,7 @@ import contextlib
 import hashlib
 import io
 import json
+import math
 import os
 import random
 import re
@@ -45,7 +49,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(KORIN, 'cellar'))
 import pereklad  # noqa: E402
 
-VERSIIA = '1.1.0'
+VERSIIA = '1.2.0'
 MEZHA = 28000
 AVTOR = "В'ячеслав Плескач"
 PAMIAT = 'cellar/pamiat_perekladu'
@@ -202,12 +206,51 @@ def zalyshok(pam, meta, z='2020'):
     return s
 
 
+def _fajl_vybirky(pam):
+    return os.path.join(pam.teka, 'vybirka.tsv')
+
+
+def vybirky(pam):
+    """{номер частини: {'w': (одиниць, виправлено), 'r': (…)}} — підсумки вибіркової вичитки решти."""
+    f = _fajl_vybirky(pam)
+    if not os.path.exists(f):
+        return {}
+    with open(f, encoding='utf-8') as h:
+        r = [[int(y) for y in x.split('\t')] for x in h if x.strip() and x[0] != '#']
+    return {n: {'w': (a, b), 'r': (c, d)} for n, a, b, c, d in r}
+
+
+def zapysaty_vybirku(pam, nomer, od, zmineni):
+    v = vybirky(pam)
+    v[nomer] = {t: (sum(x['t'] == t for x in od), sum(od[i - 1]['t'] == t for i in zmineni)) for t in 'wr'}
+    with open(_fajl_vybirky(pam), 'w', encoding='utf-8') as h:
+        h.write('# частина\tфрагментів ключових слів\tвиправлено\tпунктів резолютивної частини\tвиправлено\n')
+        h.writelines('\t'.join(map(str, (n, *v[n]['w'], *v[n]['r']))) + '\n' for n in sorted(v))
+
+
+def mezhi(k, n):
+    """Межі 95 % для частки k з n (Вілсон), у відсотках."""
+    p, z = k / n, 1.96
+    c, d = p + z * z / (2 * n), z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return max(0.0, (c - d) / (1 + z * z / n) * 100), (c + d) / (1 + z * z / n) * 100
+
+
+def pokazaty_vybirky(pam):
+    v = vybirky(pam).values()
+    for t, nazva in (('w', 'фрагменти ключових слів'), ('r', 'пункти резолютивних частин')):
+        n, k = sum(x[t][0] for x in v), sum(x[t][1] for x in v)
+        if n:
+            a, b = mezhi(k, n)
+            print(f'вибірка з решти, {nazva}: виправлено {k} з {n} — {k / n * 100:.1f} % (межі 95 %: {a:.1f}–{b:.1f} %)')
+
+
 def pokazaty_zalyshok(pam, meta, z='2020'):
     s = zalyshok(pam, meta, z)
     for hr, nazva in ((True, 'значення 1 і 3'), (False, 'решта')):
         d = s[hr]
         print(f"вичитка, {nazva}: лишилося {d.get('невичитано', 0)} з {d.get('одиниць', 0)} одиниць ({d.get('знаків', 0)} знаків), "
               f"рішень — {d.get('рішень невичитано', 0)} з {d.get('рішень', 0)}")
+    pokazaty_vybirky(pam)
 
 
 def zhornuty_paru(o, u, mk):
@@ -225,7 +268,14 @@ def cmd_vychytka(a):
     os.makedirs(a.robota, exist_ok=True)
     pam, mk = pereklad.Pamiat(), pereklad.makrosy()
     vzhe, od, t, rozmir = vychytani(pam), [], [], 0
-    for hr, celex, n, odr in za_rishenniamy(pam, a.meta, a.z):
+    rishennia = za_rishenniamy(pam, a.meta, a.z)
+    if a.vybirka:                     # одиниця, яка є і в рішенні зі значенням 1 чи 3, належить до суцільної вичитки, а не до решти
+        a.kb = float('inf')
+        holovni = {khesh(*x) for hr, _, _, odr in rishennia if hr for x in odr}
+        reshta = sorted({h for hr, _, _, odr in rishennia if not hr for h in (khesh(*x) for x in odr)} - holovni - vzhe)
+        vybir = set(random.Random(a.nomer).sample(reshta, min(a.vybirka, len(reshta))))
+        rishennia = [(hr, c, n, [x for x in odr if khesh(*x) in vybir]) for hr, c, n, odr in rishennia if not hr]
+    for hr, celex, n, odr in rishennia:
         novi = []
         for x in odr:
             h = khesh(*x)
@@ -247,6 +297,11 @@ def cmd_vychytka(a):
         return 0
     with open(f, 'w', encoding='utf-8') as h:
         h.writelines(json.dumps(x, ensure_ascii=False) + '\n' for x in od)
+    poznachka = os.path.join(a.robota, f'v{a.nomer}.vybirka')
+    if a.vybirka:
+        open(poznachka, 'w').close()
+    elif os.path.exists(poznachka):
+        os.remove(poznachka)
     fajly = []
     for i, ch in enumerate(podilyty(''.join(t)), 1):
         fajly.append(os.path.join(a.robota, f'v{a.nomer}_{i}.txt'))
@@ -305,6 +360,8 @@ def cmd_vychytano(a):
             v.add(khesh(x['t'], x['o'], u))
     with open(_fajl_vychytano(pam), 'w', encoding='ascii') as h:
         h.writelines(x + '\n' for x in sorted(v))
+    if os.path.exists(baza + '.vybirka'):
+        zapysaty_vybirku(pam, a.nomer, od, zmineni)
     print(f"вичитка {a.nomer}: одиниць {len(od)}, виправлено {len(zmineni - set(inshi) - krim)}, без позначки: "
           f"{', '.join(map(str, sorted(krim | set(inshi)))) or 'немає'}")
     pokazaty_zalyshok(pam, a.meta, a.z)
@@ -391,6 +448,7 @@ def main():
             x.add_argument('--vychytka', action='store_true', help='коміт частини вичитки, а не порції перекладу')
         if k == 'vychytka':
             x.add_argument('--kb', type=int, default=80, help='обсяг частини, КБ')
+            x.add_argument('--vybirka', type=int, default=0, help='стільки випадкових одиниць решти, а не наступна частина підряд')
         if k == 'vychytano':
             x.add_argument('--krim', default='', help='номери, які не позначати вичитаними')
     a = ap.parse_args()

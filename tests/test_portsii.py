@@ -150,6 +150,26 @@ class PovnyiShliakh(unittest.TestCase):
             f.write(t.replace('Верховенство права', 'Верховенства права'))
         self.assertIn('значення 1 і 3: лишилося 1 з 2 одиниць', self.kom('lyshylosia').stdout)
 
+    def test_vybirka(self):
+        pam = os.path.join(self.repo, 'cellar', 'pamiat_perekladu')
+        with open(os.path.join(pam, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
+            f.write('Aid scheme\tПрограма допомоги\nMilk\tМолоко\nRule of law\tПанування права\n')
+        self.assertIn('одиниць 1,', self.kom('vychytka', '5', '--vybirka', '1').stdout)
+        od = s.odynytsi(os.path.join(self.rob, 'v5.jsonl'))
+        self.assertNotIn('Rule of law', [x['o'] for x in od])                # значення 1 і 3 — лише суцільна вичитка
+        self.assertIn('одиниць 1,', self.kom('vychytka', '5', '--vybirka', '1', '--zanovo').stdout)
+        self.assertEqual(od, s.odynytsi(os.path.join(self.rob, 'v5.jsonl')))  # той самий номер — та сама вибірка
+        self.assertIn('одиниць 2,', self.kom('vychytka', '6', '--vybirka', '9').stdout)
+        self.pyshy('v6_ua.txt', '1|Молоко або сир\n')
+        for _ in range(2):                                                    # повторний запуск підсумку не подвоює
+            r = self.kom('vychytano', '6')
+        self.assertIn('виправлено 1 з 2 — 50.0 %', r.stdout, r.stderr)
+        with open(os.path.join(pam, 'vybirka.tsv'), encoding='utf-8') as f:
+            self.assertEqual(f.read().splitlines()[1], '6\t2\t1\t0\t0')
+        self.assertIn('решта: лишилося 0 з 2', r.stdout)
+        a, b = s.mezhi(7, 450)
+        self.assertTrue(0.7 < a < 0.8 and 3.1 < b < 3.2, (a, b))
+
     def test_vychytka_zminene(self):
         pam = os.path.join(self.repo, 'cellar', 'pamiat_perekladu', 'slovnyk.tsv')
         for u in ('Панування права', 'Верховенство права'):                  # переклад змінив інший чат, доки частину читали
