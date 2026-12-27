@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Порції українського перекладу вкладки «Практика Суду ЄС» (Judex): підготовка, зведення з перевіркою, вибіркова звірка, коміт.
+"""Порції українського перекладу вкладки «Практика Суду ЄС» (Judex): підготовка, зведення з перевіркою, вибіркова звірка, коміт;
+облік суцільної вичитки (з 1.1.0).
 
 Автор: В'ячеслав Плескач
 
@@ -16,14 +17,27 @@
         оригінал і переклад кількох одиниць порції для звірки змісту очима: найдовший пункт і випадкові (вибірка стала для номера)
   python3 -I cellar/portsii.py komit 78 --meta cellar-meta.sqlite --robota ../robota
         лише повністю зведену порцію: перевірка пам'яті, усі тести, автор комітів, локальний коміт (push не робить)
+
+Суцільна вичитка (одиниця — фрагмент ключових слів чи пункт резолютивної частини, також перекладений правилами):
+  python3 -I cellar/portsii.py vychytka 1 --meta cellar-meta.sqlite --robota ../robota [--kb 80]
+        невичитані одиниці рішень: спершу значення 1 і 3, далі решта, найцитованіші першими; v1.jsonl — одиниці,
+        v1_1.txt, v1_2.txt… — «N w|оригінал» і рядок «  = переклад» (назви актів, однакові з макросом в обох мовах, згорнуто)
+  python3 -I cellar/portsii.py vychytano 1 --meta cellar-meta.sqlite --robota ../robota [--krim 5,17] [--popry 9]
+        виправлення — v1_ua.txt: «N|новий переклад» або «N:старе=>нове» (старе трапляється в перекладі рівно раз; рядків з
+        тим самим N може бути кілька); решту одиниць частини, крім --krim, позначає вичитаними і показує, скільки лишилося
+  python3 -I cellar/portsii.py lyshylosia --meta cellar-meta.sqlite
+  python3 -I cellar/portsii.py komit 1 --vychytka --meta cellar-meta.sqlite --robota ../robota
+Позначка (pamiat_perekladu/vychytano.txt) — хеш оригіналу разом із перекладом: зміниться те чи інше — одиниця знову невичитана.
 """
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import os
 import random
 import re
+import sqlite3
 import subprocess
 import sys
 
@@ -31,7 +45,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(KORIN, 'cellar'))
 import pereklad  # noqa: E402
 
-VERSIIA = '1.0.0'
+VERSIIA = '1.1.0'
 MEZHA = 28000
 AVTOR = "В'ячеслав Плескач"
 PAMIAT = 'cellar/pamiat_perekladu'
@@ -129,15 +143,184 @@ def cmd_zvirka(a):
     return 0
 
 
+# ---------- суцільна вичитка ----------
+def khesh(t, o, u):
+    return hashlib.sha256(f'{t}\t{o}\t{u}'.encode()).hexdigest()[:16]
+
+
+def _fajl_vychytano(pam):
+    return os.path.join(pam.teka, 'vychytano.txt')
+
+
+def vychytani(pam):
+    f = _fajl_vychytano(pam)
+    if not os.path.exists(f):
+        return set()
+    with open(f, encoding='ascii') as h:
+        return {x.strip() for x in h if x.strip()}
+
+
+def ua_odynytsi(pam, t, o):
+    return pam.slovo_ua(o) if t == 'w' else pam.punkt_ua(o)
+
+
+def za_rishenniamy(pam, meta, z='2020'):
+    """[(чи значення 1 або 3, celex, назва, [(t, o, u)…])] — спершу значення 1 і 3, у групі — найцитованіші; лише перекладені одиниці."""
+    c = sqlite3.connect(meta)
+    cyt = dict(c.execute('SELECT na, COUNT(DISTINCT z) FROM posylannia GROUP BY na'))
+    c.close()
+    r13 = {x[0] for x in pereklad.rishennia(meta, z, {'1', '3'})}
+    out = []
+    for celex, _, n, w, r, _ in pereklad.rishennia(meta, z):
+        od = [('w', x) for x in dict.fromkeys(pereklad.frahmenty(w))] + [('r', x) for _, x in pereklad.punkty(r)[1]]
+        od = [(t, o, u) for t, o in od for u in [ua_odynytsi(pam, t, o)] if u]
+        if od:
+            out.append((celex in r13, celex, n, od))
+    return sorted(out, key=lambda x: (not x[0], -cyt.get(x[1], 0), x[1]))
+
+
+def zalyshok(pam, meta, z='2020'):
+    """{група: Counter} — усього і невичитано: одиниць, рішень, знаків перекладу."""
+    v, s, vzhe = vychytani(pam), {True: {}, False: {}}, {}
+    for hr, _, _, od in za_rishenniamy(pam, meta, z):
+        d = s[hr]
+        def dod(k, n=1):
+            d[k] = d.get(k, 0) + n
+        nevych = False
+        for x in od:
+            h = khesh(*x)
+            nevych |= h not in v
+            if h in vzhe:
+                continue
+            vzhe[h] = 1
+            dod('одиниць')
+            if h not in v:
+                dod('невичитано')
+                dod('знаків', len(x[2]))
+        dod('рішень')
+        dod('рішень невичитано', int(nevych))
+    return s
+
+
+def pokazaty_zalyshok(pam, meta, z='2020'):
+    s = zalyshok(pam, meta, z)
+    for hr, nazva in ((True, 'значення 1 і 3'), (False, 'решта')):
+        d = s[hr]
+        print(f"вичитка, {nazva}: лишилося {d.get('невичитано', 0)} з {d.get('одиниць', 0)} одиниць ({d.get('знаків', 0)} знаків), "
+              f"рішень — {d.get('рішень невичитано', 0)} з {d.get('рішень', 0)}")
+
+
+def zhornuty_paru(o, u, mk):
+    """Назва акта, перекладена точно за макросом, — тим самим макросом в обох мовах; інша — повністю."""
+    for k, e, ua in mk:
+        if e in o and o.count(e) == u.count(ua):
+            o, u = o.replace(e, k), u.replace(ua, k)
+    return o, u
+
+
+def cmd_vychytka(a):
+    f = os.path.join(a.robota, f'v{a.nomer}.jsonl')
+    if os.path.exists(f) and not a.zanovo:
+        raise SystemExit(f'частину {a.nomer} вже видано ({f}); повторити — --zanovo')
+    os.makedirs(a.robota, exist_ok=True)
+    pam, mk = pereklad.Pamiat(), pereklad.makrosy()
+    vzhe, od, t, rozmir = vychytani(pam), [], [], 0
+    for hr, celex, n, odr in za_rishenniamy(pam, a.meta, a.z):
+        novi = []
+        for x in odr:
+            h = khesh(*x)
+            if h not in vzhe:
+                vzhe.add(h)
+                novi.append(x)
+        if not novi:
+            continue
+        if od and rozmir >= a.kb * 1000:
+            break
+        t.append(f"## {celex} [{'1, 3' if hr else 'решта'}] {n[:90]}\n")
+        for x in novi:
+            od.append(dict(zip('tou', x)))
+            o, u = zhornuty_paru(x[1], x[2], mk)
+            t.append(f'{len(od)}{x[0]}|{o}\n  = {u}\n')
+            rozmir += len(t[-1].encode())
+    if not od:
+        print('невичитаних одиниць немає')
+        return 0
+    with open(f, 'w', encoding='utf-8') as h:
+        h.writelines(json.dumps(x, ensure_ascii=False) + '\n' for x in od)
+    fajly = []
+    for i, ch in enumerate(podilyty(''.join(t)), 1):
+        fajly.append(os.path.join(a.robota, f'v{a.nomer}_{i}.txt'))
+        with open(fajly[-1], 'w', encoding='utf-8') as h:
+            h.write(ch)
+    print(f"вичитка {a.nomer}: одиниць {len(od)}, рішень {sum(x.startswith('## ') for x in t)}, частини: {', '.join(fajly)}")
+    return 0
+
+
+def vypravlennia(riadky, od):
+    """Рядки v1_ua.txt → рядки для zlyty: заміни «N:старе=>нове» розгорнуто в повний переклад."""
+    out, zaminy = [], {}
+    for r in riadky:
+        r = r.rstrip('\n')
+        m = re.match(r'(\d+):(.+?)=>(.*)$', r)
+        if not m:
+            if r.strip():
+                out.append(r + '\n')
+            continue
+        n, stare, nove = int(m[1]), m[2], m[3]
+        if not 1 <= n <= len(od):
+            raise SystemExit(f'одиниці {n} у частині немає')
+        u = zaminy.get(n, od[n - 1]['u'])
+        if u.count(stare) != 1:
+            raise SystemExit(f'{n}: «{stare}» у перекладі трапляється {u.count(stare)} раз(ів), а має — один')
+        zaminy[n] = u.replace(stare, nove)
+    povni = {int(x.split('|')[0]) for x in out if re.match(r'\d+\|', x)}
+    if povni & set(zaminy) or max(povni | {0}) > len(od):
+        raise SystemExit('та сама одиниця і повністю, і заміною, або номера немає в частині')
+    return out + [f'{n}|{u}\n' for n, u in zaminy.items()], povni | set(zaminy)
+
+
+def cmd_vychytano(a):
+    baza = os.path.join(a.robota, f'v{a.nomer}')
+    od, f, zmineni = odynytsi(baza + '.jsonl'), baza + '_ua.txt', set()
+    krim = {int(x) for x in a.krim.split(',') if x}
+    if os.path.exists(f):
+        with open(f, encoding='utf-8') as h:
+            riadky, zmineni = vypravlennia(h, od)
+        with open(baza + '_zvedeno.txt', 'w', encoding='utf-8') as h:
+            h.writelines(riadky)
+        b = io.StringIO()
+        with contextlib.redirect_stdout(b):
+            pereklad.cmd_zlyty(argparse.Namespace(portsiia=baza + '.jsonl', pereklad=baza + '_zvedeno.txt', popry=a.popry))
+        print(b.getvalue().split('; без перекладу')[0])
+    pam = pereklad.Pamiat()
+    v, inshi = vychytani(pam), []
+    for i, x in enumerate(od, 1):
+        u = ua_odynytsi(pam, x['t'], x['o'])
+        if i in krim:
+            continue
+        # переклад має бути той, що видано, або виправлений у цій частині; змінений кимось іншим — не вичитаний
+        if not u or (u == x['u']) == (i in zmineni):
+            inshi.append(i)
+        else:
+            v.add(khesh(x['t'], x['o'], u))
+    with open(_fajl_vychytano(pam), 'w', encoding='ascii') as h:
+        h.writelines(x + '\n' for x in sorted(v))
+    print(f"вичитка {a.nomer}: одиниць {len(od)}, виправлено {len(zmineni - set(inshi) - krim)}, без позначки: "
+          f"{', '.join(map(str, sorted(krim | set(inshi)))) or 'немає'}")
+    pokazaty_zalyshok(pam, a.meta, a.z)
+    return 1 if pereklad.cmd_perevirka(argparse.Namespace(riznobii=False)) or inshi else 0
+
+
+def cmd_lyshylosia(a):
+    pokazaty_zalyshok(pereklad.Pamiat(), a.meta, a.z)
+    return 0
+
+
 def git(*k):
     return subprocess.run(['git', '-C', KORIN, *k], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def cmd_komit(a):
-    pam = pereklad.Pamiat()
-    nema = bez_perekladu(odynytsi(shliakh(a, '.jsonl')), pam)
-    if nema:
-        raise SystemExit(f"порцію {a.nomer} не зведено: бракує {', '.join(map(str, nema))}")
+def pered_komitom():
     if git('config', 'user.name') != AVTOR:
         raise SystemExit(f'автор комітів — не {AVTOR}: git config user.name')
     if git('diff', '--cached', '--name-only'):
@@ -149,6 +332,30 @@ def cmd_komit(a):
     if t.returncode:
         print(t.stderr[-3000:])
         raise SystemExit('тести не пройшли — коміт не зроблено')
+
+
+def zakomityty(opys):
+    git('add', '--', PAMIAT)
+    if not git('diff', '--cached', '--name-only'):
+        raise SystemExit('у пам’яті перекладу немає змін')
+    git('commit', '-q', '-m', opys)
+    print(git('log', '-1', '--format=%h %an — %s'))
+
+
+def cmd_komit(a):
+    pam = pereklad.Pamiat()
+    if a.vychytka:
+        pered_komitom()
+        od, v = odynytsi(os.path.join(a.robota, f'v{a.nomer}.jsonl')), vychytani(pam)
+        ua = [ua_odynytsi(pam, x['t'], x['o']) for x in od]
+        n = sum(khesh(x['t'], x['o'], u) in v for x, u in zip(od, ua))
+        zakomityty(f"Вичитка для Judex: частина {a.nomer} — {n} одиниць, виправлено {sum(x['u'] != u for x, u in zip(od, ua))}")
+        pokazaty_zalyshok(pam, a.meta, a.z)
+        return 0
+    nema = bez_perekladu(odynytsi(shliakh(a, '.jsonl')), pam)
+    if nema:
+        raise SystemExit(f"порцію {a.nomer} не зведено: бракує {', '.join(map(str, nema))}")
+    pered_komitom()
     with open(shliakh(a, '.celex'), encoding='utf-8') as f:
         celex = {x.strip() for x in f}
     usi = list(pereklad.rishennia(a.meta, a.z))
@@ -156,11 +363,7 @@ def cmd_komit(a):
     nepovni = sorted(celex - povni)
     if nepovni:                       # напр. вступна формула, якої не знають правила, — переклад є, але поле не складається
         print('не складаються повністю: ' + ', '.join(nepovni))
-    git('add', '--', PAMIAT)
-    if not git('diff', '--cached', '--name-only'):
-        raise SystemExit('у пам’яті перекладу немає змін')
-    git('commit', '-q', '-m', f'Переклад для Judex: порція {a.nomer} — {len(celex & povni)} рішень')
-    print(git('log', '-1', '--format=%h %an — %s'))
+    zakomityty(f'Переклад для Judex: порція {a.nomer} — {len(celex & povni)} рішень')
     print(f'усе українською: {len(povni)} з {len(usi)}, лишилося {len(usi) - len(povni)}')
     return 0
 
@@ -168,22 +371,30 @@ def cmd_komit(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='k', required=True)
-    for k in ('pidhotuvaty', 'zvesty', 'zvirka', 'komit'):
+    for k in ('pidhotuvaty', 'zvesty', 'zvirka', 'komit', 'vychytka', 'vychytano', 'lyshylosia'):
         x = sp.add_parser(k)
-        x.add_argument('nomer', type=int)
-        x.add_argument('--robota', required=True)
-        if k in ('pidhotuvaty', 'komit'):
+        if k != 'lyshylosia':
+            x.add_argument('nomer', type=int)
+            x.add_argument('--robota', required=True)
+        if k not in ('zvesty', 'zvirka'):
             x.add_argument('--meta', required=True)
             x.add_argument('--z', default='2020')
         if k == 'pidhotuvaty':
             x.add_argument('--rishen', type=int, default=50)
+        if k in ('pidhotuvaty', 'vychytka'):
             x.add_argument('--zanovo', action='store_true')
-        if k == 'zvesty':
+        if k in ('zvesty', 'vychytano'):
             x.add_argument('--popry', default='', help='номери через кому')
         if k == 'zvirka':
             x.add_argument('--skilky', type=int, default=4)
+        if k == 'komit':
+            x.add_argument('--vychytka', action='store_true', help='коміт частини вичитки, а не порції перекладу')
+        if k == 'vychytka':
+            x.add_argument('--kb', type=int, default=80, help='обсяг частини, КБ')
+        if k == 'vychytano':
+            x.add_argument('--krim', default='', help='номери, які не позначати вичитаними')
     a = ap.parse_args()
-    sys.exit({'pidhotuvaty': cmd_pidhotuvaty, 'zvesty': cmd_zvesty, 'zvirka': cmd_zvirka, 'komit': cmd_komit}[a.k](a))
+    sys.exit(globals()[f'cmd_{a.k}'](a))
 
 
 if __name__ == '__main__':

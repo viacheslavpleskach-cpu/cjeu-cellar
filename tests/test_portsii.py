@@ -76,7 +76,7 @@ class PovnyiShliakh(unittest.TestCase):
         return subprocess.run(['git', '-C', self.repo, *k], capture_output=True, text=True, check=True).stdout.strip()
 
     def kom(self, *k):
-        k += ('--robota', self.rob) + (('--meta', self.meta) if k[0] in ('pidhotuvaty', 'komit') else ())
+        k += (('--robota', self.rob) if k[0] != 'lyshylosia' else ()) + (('--meta', self.meta) if k[0] not in ('zvesty', 'zvirka') else ())
         return subprocess.run([sys.executable, '-B', '-I', os.path.join(self.repo, 'cellar', 'portsii.py'), *k], capture_output=True, text=True)
 
     def pyshy(self, f, t):
@@ -114,6 +114,52 @@ class PovnyiShliakh(unittest.TestCase):
         self.assertIn('решта', r.stdout)
         with open(os.path.join(self.rob, 'p79_1.txt'), encoding='utf-8') as f:
             self.assertIn('1w|Milk', f.read())
+
+    def test_vychytka(self):
+        pam = os.path.join(self.repo, 'cellar', 'pamiat_perekladu')
+        with open(os.path.join(pam, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
+            f.write('Aid scheme\tПрограма допомоги\nMilk\tМолоко\nRule of law\tПанування права\n')
+        with open(os.path.join(pam, 'punkty.jsonl'), 'w', encoding='utf-8') as f:
+            f.write('{"o": "Article 2 TEU applies.", "u": "Статтю 2 ДЄС застосовується."}\n')
+        self.assertIn('значення 1 і 3: лишилося 2 з 2 одиниць', self.kom('lyshylosia').stdout)
+        self.assertIn('одиниць 2, рішень 1', self.kom('vychytka', '1', '--kb', '0').stdout)
+        self.assertIn('одиниць 4, рішень 3', self.kom('vychytka', '1', '--zanovo').stdout)
+        self.assertNotEqual(self.kom('vychytka', '1').returncode, 0)         # не затирає виданого
+        with open(os.path.join(self.rob, 'v1_1.txt'), encoding='utf-8') as f:
+            t = f.read()
+        self.assertIn('[1, 3]', t.splitlines()[0])                           # спершу значення 1 і 3
+        self.assertIn('1w|Rule of law\n  = Панування права\n2r|Article 2 TEU applies.\n  = Статтю 2 ДЄС', t)
+        self.pyshy('v1_ua.txt', '1|Верховенство права\n2:немає такого=>щось\n')
+        self.assertIn('трапляється 0 раз', self.kom('vychytano', '1').stderr)
+        self.assertFalse(os.path.exists(os.path.join(pam, 'vychytano.txt')))  # помилка — нічого не записано
+        self.pyshy('v1_ua.txt', '1|Верховенство права\n2:Статтю=>Стаття\n')
+        r = self.kom('vychytano', '1', '--krim', '3')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('виправлено 2, без позначки: 3', r.stdout)
+        self.assertIn('значення 1 і 3: лишилося 0 з 2 одиниць', r.stdout)
+        with open(os.path.join(pam, 'punkty.jsonl'), encoding='utf-8') as f:
+            self.assertIn('Стаття 2 ДЄС застосовується.', f.read())
+        r = self.kom('komit', '1', '--vychytka')
+        self.assertIn('виправлено 2', r.stdout, r.stderr)
+        self.assertEqual(self.git('log', '-1', '--format=%an'), s.AVTOR)
+        self.kom('vychytka', '2')
+        self.assertEqual(len(s.odynytsi(os.path.join(self.rob, 'v2.jsonl'))), 1)      # лишилася тільки відкладена
+        with open(os.path.join(pam, 'slovnyk.tsv'), encoding='utf-8') as f:
+            t = f.read()
+        with open(os.path.join(pam, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:      # переклад змінено після вичитки
+            f.write(t.replace('Верховенство права', 'Верховенства права'))
+        self.assertIn('значення 1 і 3: лишилося 1 з 2 одиниць', self.kom('lyshylosia').stdout)
+
+    def test_vychytka_zminene(self):
+        pam = os.path.join(self.repo, 'cellar', 'pamiat_perekladu', 'slovnyk.tsv')
+        for u in ('Панування права', 'Верховенство права'):                  # переклад змінив інший чат, доки частину читали
+            with open(pam, 'w', encoding='utf-8') as f:
+                f.write(f'Rule of law\t{u}\n')
+            if u.startswith('П'):
+                self.kom('vychytka', '1')
+        r = self.kom('vychytano', '1')
+        self.assertIn('без позначки: 1', r.stdout)
+        self.assertEqual(r.returncode, 1)
 
     def test_avtor(self):
         self.kom('pidhotuvaty', '78', '--rishen', '1')
