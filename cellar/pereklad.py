@@ -1284,7 +1284,7 @@ def zhornuty(t, mk):
 
 # назви актів, що закінчуються незакритим зворотом («… зі змінами, внесеними …», «… якою скасовано …»), — після них кома потрібна
 VIDKRYTI = set('@Aaml @Aavt @Abzp @Acrp @Adub @Aeaw @Aepr @Apsd1 @Apsd2 @Arem @Aret @Arux @Astrok @Aucp @Avde @U119 @U145 @U208 @U269 '
-               '@B833 @Bmkd @Bpovp @Brest @Bshlu @Btre @Bvykr'.split())
+               '@B833 @Bpovp @Brest @Bshlu @Btre @Bvykr'.split())
 
 
 def komy(t, mk):

@@ -160,3 +160,13 @@ European company	[єЄ]вропейськ(?:е|ого|ому|им) товари�
 motor vehicles?\b	(?i)\bмоторн\w+ транспортн	автотранспортний засіб
 recording equipment	(?i)\b(?:контрольн\w+ пристро|реєструвальн)	реєстраційне обладнання
 rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміжні права
+(?i)custodial sentence|deprivation of liberty|peine privative	(?i)вигляді позбавлення волі	покарання у виді позбавлення волі
+(?i)detention order	(?i)запобіжн\w+ заход	захід безпеки, пов'язаний з позбавленням волі
+(?i)special areas? of conservation	(?i)спеціальн\w+ (?:територі|природоохоронн\w+ територі)	спеціальна природоохоронна зона
+(?i)sites? of Community importance	(?i)об'єкт\w*, важлив	територія, важлива для Співтовариства
+(?i)\bA1 certificate|certificats? A1	(?i)(?:посвідчен\w+|сертифікат\w*) A1	довідка A1
+(?i)interest on arrears|intérêts? de retard	(?i)\bпен(?:я|ю|і|ею)\b	проценти за прострочення
+(?i)expatriation allowance|indemnité de dépaysement	(?i)допомог\w* (?:у зв'язку з перебуванням|за перебування)	надбавка за роботу за кордоном
+(?i)written-off	(?i)знищен\w+ (?:авто)?транспорт	списані автотранспортні засоби
+.	(?i)\bсуд\w*, що звернув	суд, який звернувся
+.	(?i)пункт\w* \([ivx]+\)	підпункт «ii» підпункту «i» …
