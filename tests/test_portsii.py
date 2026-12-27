@@ -165,10 +165,29 @@ class PovnyiShliakh(unittest.TestCase):
             r = self.kom('vychytano', '6')
         self.assertIn('виправлено 1 з 2 — 50.0 %', r.stdout, r.stderr)
         with open(os.path.join(pam, 'vybirka.tsv'), encoding='utf-8') as f:
-            self.assertEqual(f.read().splitlines()[1], '6\t2\t1\t0\t0')
+            self.assertEqual(f.read().splitlines()[1], '6\t2\t1\t0\t0\tрешта')
         self.assertIn('решта: лишилося 0 з 2', r.stdout)
+        self.assertIn('вибірка, решта, фрагменти ключових слів: виправлено 1 з 2', r.stdout)
+        r = self.kom('vychytka', '7', '--vybirka', '9', '--hrupa', '13', '--typ', 'w')       # вибірка фрагментів значення 1 і 3
+        self.assertEqual([x['o'] for x in s.odynytsi(os.path.join(self.rob, 'v7.jsonl'))], ['Rule of law'], r.stderr)
+        r = self.kom('vychytano', '7')
+        self.assertIn('вибірка, значення 1 і 3, фрагменти ключових слів: виправлено 0 з 1', r.stdout, r.stderr)
+        self.assertIn('вибірка, решта, фрагменти ключових слів: виправлено 1 з 2', r.stdout)
+        with open(os.path.join(pam, 'vybirka.tsv'), 'w', encoding='utf-8') as f:             # записи до 1.3.0 — без групи
+            f.write('# …\n4\t206\t3\t94\t5\n')
+        self.assertIn('вибірка, решта, пункти резолютивних частин: виправлено 5 з 94', self.kom('lyshylosia').stdout)
         a, b = s.mezhi(7, 450)
         self.assertTrue(0.7 < a < 0.8 and 3.1 < b < 3.2, (a, b))
+
+    def test_vychytka_typ(self):
+        pam = os.path.join(self.repo, 'cellar', 'pamiat_perekladu')
+        with open(os.path.join(pam, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
+            f.write('Aid scheme\tПрограма допомоги\nRule of law\tВерховенство права\n')
+        with open(os.path.join(pam, 'punkty.jsonl'), 'w', encoding='utf-8') as f:
+            f.write('{"o": "Article 2 TEU applies.", "u": "Стаття 2 ДЄС застосовується."}\n')
+        self.assertIn('пунктів — 1, фрагментів — 1', self.kom('lyshylosia').stdout.splitlines()[0])
+        self.kom('vychytka', '1', '--typ', 'r')
+        self.assertEqual({x['t'] for x in s.odynytsi(os.path.join(self.rob, 'v1.jsonl'))}, {'r'})
 
     def test_vychytka_zminene(self):
         pam = os.path.join(self.repo, 'cellar', 'pamiat_perekladu', 'slovnyk.tsv')

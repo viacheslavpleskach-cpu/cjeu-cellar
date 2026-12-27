@@ -43,7 +43,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.4.5'
+VERSIIA = '1.5.0'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -1023,6 +1023,19 @@ def nazva_ua(n, nazvy=None):
     return lapky(' проти '.join(re.sub(r',? and Others\b', ' та інші', c) for c in ch))
 
 
+# ---------- суми ----------
+_VALIUTA = r'(?:євро|(?:польськ|чеськ|датськ|шведськ|норвезьк|угорськ|болгарськ|румунськ|хорватськ|швейцарськ|американськ|естонськ)\w+|фунт\w*|долар\w*|крон\w*|злот\w*|форинт\w*|франк\w*|марок)\b'
+_SUMA = re.compile(r'(?<![\d.,/])(?<!\d[ \u00a0])(\d{4,})(,\d+)?(?=[ \u00a0]' + _VALIUTA + ')')
+
+
+def sumy(t):
+    """Один запис сум: «2165000 євро» → «2 165 000 євро», «79 653, 89 євро» → «79 653,89 євро» (1.5.0)."""
+    if not t:
+        return t
+    t = re.sub(r'(\d), (\d{2})(?=[ \u00a0]' + _VALIUTA + ')', r'\1,\2', t)
+    return _SUMA.sub(lambda m: f'{int(m.group(1)):,}'.replace(',', ' ') + (m.group(2) or ''), t)
+
+
 # ---------- пам'ять ----------
 class Pamiat:
     def __init__(self, teka=TEKA):
@@ -1063,7 +1076,7 @@ class Pamiat:
         return s[:1].upper() + s[1:] + '.'
 
     def punkt_ua(self, p):
-        u = self.punkty.get(p) or shablon(p)
+        u = sumy(self.punkty.get(p) or shablon(p))
         return u and re.sub(r"\u2018([^\u2018\u2019'\u00bb]+)['\u2019](?!\w)", '\u00ab\\1\u00bb', u)       # лапки в назвах компаній: ‘Azot’ → «Azot»
 
     def rezoliutyvna_ua(self, r):
@@ -1188,6 +1201,7 @@ def cmd_dodaty(a):
     p, zauv, dodano = Pamiat(), 0, 0
     for r in open(a.fajl, encoding='utf-8'):
         x = json.loads(r)
+        x['u'] = sumy(x['u'])
         z = perevirka(x['o'], x['u'], x['t'])
         if z and not a.popry:
             zauv += 1
@@ -1323,7 +1337,7 @@ def cmd_zlyty(a):
     ua, popry = {}, {int(x) for x in a.popry.split(',') if x}
     with open(a.pereklad, encoding='utf-8') as f:
         for n, t in rozkryty(f):
-            ua[n] = rozhornuty(t, mk, getattr(a, 'komy', True))
+            ua[n] = sumy(rozhornuty(t, mk, getattr(a, 'komy', True)))
     for n, u in ua.items():
         x = od[n - 1]
         z = perevirka(x['o'], u, x['t'])
@@ -1362,8 +1376,11 @@ def zauvazhennia(o, u, term):
         z.append('лапки')
     if re.search(r'  | [,;]|,,', u):
         z.append('пробіли')
-    if re.search(r'\b([^\W\d]{3,}) \1\b', u):
+    m = re.search(r'\b([^\W\d]{3,}) \1\b', u)
+    if m and m.group(0) not in o:                 # «Baden Baden» — так і в оригіналі
         z.append('повтор слова')
+    if sumy(u) != u:
+        z.append('запис суми')
     if re.search(r'статт[юі] 47 статті|@[A-Z]|\$[A-Z]|\bСТТ\b|\bMBI\b', u):
         z.append('макрос')
     if bez_komy().search(u):
@@ -1383,20 +1400,84 @@ def riznobii(pary):
     return {k: sorted(v) for k, v in d.items() if len(v) > 1}
 
 
+def ustanovy_pravyl():
+    """[(назва в оригіналі, українська назва)…] зі словника сторін — також у родовому відмінку."""
+    return [(k, v) for k, z in STORONY.items() for v in z[:2]]
+
+
+def z_pravyl(p, meta, z='2020'):
+    """{(оригінал, переклад)} — одиниці, перекладені правилами, а не пам'яттю (з 1.5.0)."""
+    out = {}
+    for _, _, _, w, r, _ in rishennia(meta, z):
+        for o, u in [(x, p.punkt_ua(x)) for _, x in punkty(r)[1] if x not in p.punkty] + [(x, u) for x, u in p.slova_odynytsi(w) if x not in p.slova]:
+            if u:
+                out[o] = u
+    return list(out.items())
+
+
+def _slovnyk_uk():
+    try:
+        import pymorphy3
+        return pymorphy3.MorphAnalyzer(lang='uk')
+    except (ImportError, ValueError):            # бібліотеки чи українського словника немає
+        return None
+
+
+def pravopys_vyniatky(teka=TEKA):
+    f = os.path.join(teka, 'pravopys.txt')
+    if not os.path.exists(f):
+        return set()
+    with open(f, encoding='utf-8') as h:
+        return {x.strip() for x in h if x.strip() and x[0] != '#'}
+
+
+def nevidomi_slova(teksty, vyniatky):
+    """{слово: приклад} — українські слова від 4 літер, яких немає ні в словнику pymorphy3, ні в pravopys.txt; None — словника немає."""
+    m = _slovnyk_uk()
+    if m is None:
+        return None
+    pershi = {}
+    for t in teksty:
+        for x in re.findall(r"[А-ЯІЇЄҐа-яіїєґ][А-ЯІЇЄҐа-яіїєґ'\u2019]*", t):
+            x = x.lower().replace('\u2019', "'").strip("'")
+            if len(x) > 3:
+                pershi.setdefault(x, t)
+    return {x: t for x, t in sorted(pershi.items()) if x not in vyniatky and not m.word_is_known(x) and not m.word_is_known(x.replace("'", '\u2019'))}
+
+
+def urivok(slovo, t, n=40):
+    i = t.lower().replace('\u2019', "'").find(slovo)
+    return t[max(0, i - n):i + len(slovo) + n]
+
+
 def cmd_perevirka(a):
     p, term, n = Pamiat(), terminy(), 0
-    pary = list(p.slova.items()) + list(p.punkty.items())
-    for o, u in pary:
+    pary, meta = list(p.slova.items()) + list(p.punkty.items()), getattr(a, 'meta', None)
+    pravyla = ustanovy_pravyl() + (z_pravyl(p, meta) if meta else [])
+    for o, u in pary + pravyla:
         z = zauvazhennia(o, u, term)
         if z:
             n += 1
             print(f"[{'; '.join(z)}] {o[:90]} → {u[:140]}")
+    nevid = nevidomi_slova([u for _, u in pary + pravyla], pravopys_vyniatky())
+    for x, t in (nevid or {}).items():
+        n += 1
+        print(f'[правопис: «{x}» — виправити або, якщо слово правильне, pereklad.py pravopys --pryiniaty {x}] …{urivok(x, t)}…')
     r = riznobii(pary)
     if a.riznobii:
         for k, v in r.items():
             print(f'різні переклади: {k[:80]} → ' + ' | '.join(x[:120] for x in v))
-    print(f'записів {len(pary)}, термінів {len(term)}, зауважень {n}, різних перекладів {len(r)}')
+    print(f"записів {len(pary)}, з правил {len(pravyla)}{'' if meta else ' (лише установи: без --meta)'}, термінів {len(term)}, "
+          f"зауважень {n}, різних перекладів {len(r)}{'; правопис не перевірено — немає pymorphy3 чи словника uk' if nevid is None else ''}")
     return 1 if n else 0
+
+
+def cmd_pravopys(a):
+    """Прийняти перевірені очима слова до винятків pravopys.txt."""
+    v = pravopys_vyniatky() | {x.strip().lower() for x in a.pryiniaty.split(',') if x.strip()}
+    with open(os.path.join(TEKA, 'pravopys.txt'), 'w', encoding='utf-8') as f:
+        f.writelines(x + '\n' for x in sorted(v))
+    print(f'винятків правопису: {len(v)}')
 
 
 def zapysaty(p):
@@ -1428,9 +1509,12 @@ def main():
     x.add_argument('fajl'); x.add_argument('--popry', action='store_true', help='додати попри зауваження (після перевірки очима)')
     x = sp.add_parser('perevirka')
     x.add_argument('--riznobii', action='store_true')
+    x.add_argument('--meta', help='cellar-meta.sqlite — перевірити й усе, що перекладають правила')
+    x = sp.add_parser('pravopys')
+    x.add_argument('--pryiniaty', required=True, help='правильні слова, яких немає в словнику, через кому')
     a = ap.parse_args()
     sys.exit({'stan': cmd_stan, 'cherha': cmd_cherha, 'dodaty': cmd_dodaty, 'portsiia': cmd_portsiia, 'zlyty': cmd_zlyty,
-              'perevirka': cmd_perevirka}[a.k](a))
+              'perevirka': cmd_perevirka, 'pravopys': cmd_pravopys}[a.k](a))
 
 
 if __name__ == '__main__':

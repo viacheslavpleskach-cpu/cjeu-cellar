@@ -74,7 +74,7 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)\bgrades? (?:AD|AST|laid)|\bpersonal grade	(?i)\b(?:ступен|ранг)\w*\b	клас (step — ступінь)
 (?i)\bhost (?:Member )?State|État membre d.accueil	(?i)приймальн	приймаюча держава-член
 (?i)impartial	(?i)неупередж	безсторонній, безсторонність
-(?i)material (?:damage|harm)|préjudice (?:im)?matériel	(?i)матеріальн\w+ шкод	майнова / немайнова шкода
+(?i)material (?:damage|harm)|préjudice (?:im)?matériel	(?i)матеріальн\w+ шкод	майнова / моральна шкода
 (?i)reasoned opinion|avis motivé	(?i)обґрунтован\w+ висновк	вмотивований висновок
 (?i)collective redundanc|licenciements? collectif	(?i)масов\w+ звільн	колективне звільнення
 (?i)public authorit	(?i)державн\w+ влад	орган публічної влади
@@ -90,3 +90,5 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)appraisal|staff reports	(?i)\bатестаці	оцінювання
 (?i)Energy Regulators	(?i)регуляторів енергетики|співробітництва енергетичних	зі співпраці енергетичних регуляторів (ACER)
 (?i)Law Enforcement Cooperation	(?i)правоохоронного співробітництва	зі співпраці правоохоронних органів (Європол)
+(?i)non-material|immatériel|préjudice moral	(?i)немайнов\w+ шкод	моральна шкода
+(?i)EAFRD|Rural Development|Feader	(?i)сільськ\w+ місцевост|ЄСФРСМ	Європейський сільськогосподарський фонд розвитку сільських територій (EAFRD)

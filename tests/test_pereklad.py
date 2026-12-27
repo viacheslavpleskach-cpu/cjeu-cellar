@@ -211,5 +211,35 @@ class NazvyZIe(unittest.TestCase):
         self.assertEqual(p.Pamiat().punkt_ua('Orders ZAO Korporaciya ‘Masternet’ to pay the costs.'), 'ZAO Korporaciya «Masternet» несе судові витрати.')
 
 
+class PerevirkaZPravylamy(unittest.TestCase):
+    """Запис сум, терміни в назвах установ зі словника сторін, правопис (1.5.0)."""
+
+    def test_sumy(self):
+        for a, b in (('сумі 2165000 євро;', 'сумі 2 165 000 євро;'), ('20542,80 євро', '20 542,80 євро'), ('79 653, 89 євро', '79 653,89 євро'),
+                     ('10000 польських злотих', '10 000 польських злотих'), ('30 000 євро', '30 000 євро'), ('у 2019 році', 'у 2019 році'),
+                     ('у справі 12/2018 і 180 євро', 'у справі 12/2018 і 180 євро'), ('протягом 2019 10 000 євро', 'протягом 2019 10 000 євро')):
+            self.assertEqual(p.sumy(a), b)
+        self.assertEqual(p.zauvazhennia('EUR 2165000', '2165000 євро', []), ['запис суми'])
+        self.assertEqual(p.perevirka('a fine of EUR 2165000', 'штраф 2 165 000 євро', 'r'), [])
+
+    def test_povtor_yak_v_oryhinali(self):
+        self.assertEqual(p.zauvazhennia('Duran Duran Ltd', 'Duran Duran Ltd', []), [])
+        self.assertEqual(p.zauvazhennia('State aid', 'Допомога допомога', []), [])
+        self.assertEqual(p.zauvazhennia('State aid', 'допомога допомога', []), ['повтор слова'])
+
+    def test_ustanovy_pravyl(self):
+        """Назви установ, які підставляють правила, — за тими самими термінами, що й пам'ять."""
+        term, ust = p.terminy(), p.ustanovy_pravyl()
+        self.assertGreater(len(ust), 300)
+        self.assertEqual([(o, z) for o, u in ust for z in [p.zauvazhennia(o, u, term)] if z], [])
+
+    @unittest.skipUnless(p._slovnyk_uk(), 'немає pymorphy3 чи українського словника')
+    def test_pravopys(self):
+        self.assertEqual(list(p.nevidomi_slova(['Перекласифікація і пеперекласифікація', 'ДФЄС'], {'дфєс'})), ['пеперекласифікація'])
+        self.assertEqual(list(p.nevidomi_slova(["Зв'язок, п’ять об'єднаних справ"], set())), [])
+        pam = p.Pamiat()
+        self.assertEqual(p.nevidomi_slova(list(pam.slova.values()) + list(pam.punkty.values()), p.pravopys_vyniatky()), {})
+
+
 if __name__ == '__main__':
     unittest.main()

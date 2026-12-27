@@ -20,5 +20,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install lxml   # cellar/punkty.py (через zbir.py); cjeu.py — лише стандартна бібліотека
+      - run: pip install pymorphy3 pymorphy3-dicts-uk   # перевірка правопису перекладу (cellar/pereklad.py perevirka)
       - name: Тести
         run: python3 -m unittest discover -s tests -v

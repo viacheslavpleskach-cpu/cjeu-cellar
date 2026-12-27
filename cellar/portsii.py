@@ -24,7 +24,8 @@
         v1_1.txt, v1_2.txt… — «N w|оригінал» і рядок «  = переклад» (назви актів, однакові з макросом в обох мовах, згорнуто)
   python3 -I cellar/portsii.py vychytka 5 --vybirka 300 --meta cellar-meta.sqlite --robota ../robota
         вибіркова вичитка решти (без значення 1 і 3): 300 випадкових невичитаних одиниць, вибір визначає номер частини; скільки
-        з них виправлено, vychytano записує у vybirka.tsv, а lyshylosia показує частку з межами 95 %
+        з них виправлено, vychytano записує у vybirka.tsv, а lyshylosia показує частку з межами 95 %;
+        --hrupa 13 — вибірка зі значення 1 і 3; --typ r чи --typ w — лише пункти чи лише фрагменти (також для частин підряд)
   python3 -I cellar/portsii.py vychytano 1 --meta cellar-meta.sqlite --robota ../robota [--krim 5,17] [--popry 9]
         виправлення — v1_ua.txt: «N|новий переклад» або «N:старе=>нове» (старе трапляється в перекладі рівно раз; рядків з
         тим самим N може бути кілька); решту одиниць частини, крім --krim, позначає вичитаними і показує, скільки лишилося
@@ -49,10 +50,11 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(KORIN, 'cellar'))
 import pereklad  # noqa: E402
 
-VERSIIA = '1.2.1'
+VERSIIA = '1.3.0'
 MEZHA = 28000
 AVTOR = "В'ячеслав Плескач"
 PAMIAT = 'cellar/pamiat_perekladu'
+HRUPY = {'13': 'значення 1 і 3', 'reshta': 'решта'}          # групи вибіркової вичитки
 
 
 def shliakh(a, kinets):
@@ -200,6 +202,7 @@ def zalyshok(pam, meta, z='2020'):
             dod('одиниць')
             if h not in v:
                 dod('невичитано')
+                dod('невичитано ' + x[0])
                 dod('знаків', len(x[2]))
         dod('рішень')
         dod('рішень невичитано', int(nevych))
@@ -216,16 +219,18 @@ def vybirky(pam):
     if not os.path.exists(f):
         return {}
     with open(f, encoding='utf-8') as h:
-        r = [[int(y) for y in x.split('\t')] for x in h if x.strip() and x[0] != '#']
-    return {n: {'w': (a, b), 'r': (c, d)} for n, a, b, c, d in r}
+        r = [(x.rstrip('\n').split('\t') + ['решта'])[:6] for x in h if x.strip() and x[0] != '#']
+    r = [([int(y) for y in x[:5]], x[5]) for x in r]             # до 1.3.0 групи не записували: вибірка була лише з решти
+    return {n: {'w': (a, b), 'r': (c, d), 'hrupa': hr} for (n, a, b, c, d), hr in r}
 
 
-def zapysaty_vybirku(pam, nomer, od, zmineni):
+def zapysaty_vybirku(pam, nomer, od, zmineni, hrupa):
     v = vybirky(pam)
     v[nomer] = {t: (sum(x['t'] == t for x in od), sum(od[i - 1]['t'] == t for i in zmineni)) for t in 'wr'}
+    v[nomer]['hrupa'] = hrupa
     with open(_fajl_vybirky(pam), 'w', encoding='utf-8') as h:
-        h.write('# частина\tфрагментів ключових слів\tвиправлено\tпунктів резолютивної частини\tвиправлено\n')
-        h.writelines('\t'.join(map(str, (n, *v[n]['w'], *v[n]['r']))) + '\n' for n in sorted(v))
+        h.write('# частина\tфрагментів ключових слів\tвиправлено\tпунктів резолютивної частини\tвиправлено\tгрупа\n')
+        h.writelines('\t'.join(map(str, (n, *v[n]['w'], *v[n]['r'], v[n]['hrupa']))) + '\n' for n in sorted(v))
 
 
 def mezhi(k, n):
@@ -236,12 +241,13 @@ def mezhi(k, n):
 
 
 def pokazaty_vybirky(pam):
-    v = vybirky(pam).values()
-    for t, nazva in (('w', 'фрагменти ключових слів'), ('r', 'пункти резолютивних частин')):
+    usi = vybirky(pam).values()
+    for hr, t, nazva in ((hr, t, nazva) for hr in HRUPY.values() for t, nazva in (('w', 'фрагменти ключових слів'), ('r', 'пункти резолютивних частин'))):
+        v = [x for x in usi if x['hrupa'] == hr]
         n, k = sum(x[t][0] for x in v), sum(x[t][1] for x in v)
         if n:
             a, b = mezhi(k, n)
-            print(f'вибірка з решти, {nazva}: виправлено {k} з {n} — {k / n * 100:.1f} % (межі 95 %: {a:.1f}–{b:.1f} %)')
+            print(f'вибірка, {hr}, {nazva}: виправлено {k} з {n} — {k / n * 100:.1f} % (межі 95 %: {a:.1f}–{b:.1f} %)')
 
 
 def pokazaty_zalyshok(pam, meta, z='2020'):
@@ -249,7 +255,7 @@ def pokazaty_zalyshok(pam, meta, z='2020'):
     for hr, nazva in ((True, 'значення 1 і 3'), (False, 'решта')):
         d = s[hr]
         print(f"вичитка, {nazva}: лишилося {d.get('невичитано', 0)} з {d.get('одиниць', 0)} одиниць ({d.get('знаків', 0)} знаків), "
-              f"рішень — {d.get('рішень невичитано', 0)} з {d.get('рішень', 0)}")
+              f"рішень — {d.get('рішень невичитано', 0)} з {d.get('рішень', 0)}; пунктів — {d.get('невичитано r', 0)}, фрагментів — {d.get('невичитано w', 0)}")
     pokazaty_vybirky(pam)
 
 
@@ -269,12 +275,17 @@ def cmd_vychytka(a):
     pam, mk = pereklad.Pamiat(), pereklad.makrosy()
     vzhe, od, t, rozmir = vychytani(pam), [], [], 0
     rishennia = za_rishenniamy(pam, a.meta, a.z)
-    if a.vybirka:                     # одиниця, яка є і в рішенні зі значенням 1 чи 3, належить до суцільної вичитки, а не до решти
-        a.kb = float('inf')
+    if a.vybirka:                     # одиниця, яка є і в рішенні зі значенням 1 чи 3, належить до цієї групи, а не до решти
+        a.kb, holovna = float('inf'), a.hrupa == '13'
         holovni = {khesh(*x) for hr, _, _, odr in rishennia if hr for x in odr}
-        reshta = sorted({h for hr, _, _, odr in rishennia if not hr for h in (khesh(*x) for x in odr)} - holovni - vzhe)
-        vybir = set(random.Random(a.nomer).sample(reshta, min(a.vybirka, len(reshta))))
-        rishennia = [(hr, c, n, [x for x in odr if khesh(*x) in vybir]) for hr, c, n, odr in rishennia if not hr]
+        usi = holovni if holovna else {khesh(*x) for hr, _, _, odr in rishennia if not hr for x in odr} - holovni
+        rishennia = [(hr, c, n, odr) for hr, c, n, odr in rishennia if hr == holovna]
+    if a.typ:                         # лише пункти резолютивних частин (r) або лише фрагменти ключових слів (w)
+        rishennia = [(hr, c, n, [x for x in odr if x[0] == a.typ]) for hr, c, n, odr in rishennia]
+    if a.vybirka:
+        ye = sorted({khesh(*x) for _, _, _, odr in rishennia for x in odr} & usi - vzhe)
+        vybir = set(random.Random(a.nomer).sample(ye, min(a.vybirka, len(ye))))
+        rishennia = [(hr, c, n, [x for x in odr if khesh(*x) in vybir]) for hr, c, n, odr in rishennia]
     for hr, celex, n, odr in rishennia:
         novi = []
         for x in odr:
@@ -299,7 +310,8 @@ def cmd_vychytka(a):
         h.writelines(json.dumps(x, ensure_ascii=False) + '\n' for x in od)
     poznachka = os.path.join(a.robota, f'v{a.nomer}.vybirka')
     if a.vybirka:
-        open(poznachka, 'w').close()
+        with open(poznachka, 'w', encoding='utf-8') as h:
+            h.write(HRUPY[a.hrupa])
     elif os.path.exists(poznachka):
         os.remove(poznachka)
     fajly = []
@@ -361,11 +373,12 @@ def cmd_vychytano(a):
     with open(_fajl_vychytano(pam), 'w', encoding='ascii') as h:
         h.writelines(x + '\n' for x in sorted(v))
     if os.path.exists(baza + '.vybirka'):
-        zapysaty_vybirku(pam, a.nomer, od, zmineni)
+        with open(baza + '.vybirka', encoding='utf-8') as h:
+            zapysaty_vybirku(pam, a.nomer, od, zmineni, h.read().strip() or HRUPY['reshta'])
     print(f"вичитка {a.nomer}: одиниць {len(od)}, виправлено {len(zmineni - set(inshi) - krim)}, без позначки: "
           f"{', '.join(map(str, sorted(krim | set(inshi)))) or 'немає'}")
     pokazaty_zalyshok(pam, a.meta, a.z)
-    return 1 if pereklad.cmd_perevirka(argparse.Namespace(riznobii=False)) or inshi else 0
+    return 1 if pereklad.cmd_perevirka(argparse.Namespace(riznobii=False, meta=a.meta)) or inshi else 0
 
 
 def cmd_lyshylosia(a):
@@ -377,12 +390,12 @@ def git(*k):
     return subprocess.run(['git', '-C', KORIN, *k], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def pered_komitom():
+def pered_komitom(meta=None):
     if git('config', 'user.name') != AVTOR:
         raise SystemExit(f'автор комітів — не {AVTOR}: git config user.name')
     if git('diff', '--cached', '--name-only'):
         raise SystemExit('в індексі git уже є інші зміни — спершу закомітити або прибрати їх')
-    if pereklad.cmd_perevirka(argparse.Namespace(riznobii=False)):
+    if pereklad.cmd_perevirka(argparse.Namespace(riznobii=False, meta=meta)):
         raise SystemExit('перевірка пам’яті має зауваження')
     t = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'], cwd=KORIN, capture_output=True, text=True)
     print(t.stderr.strip().splitlines()[-1] if t.stderr.strip() else 'тести: немає виводу')
@@ -402,7 +415,7 @@ def zakomityty(opys):
 def cmd_komit(a):
     pam = pereklad.Pamiat()
     if a.vychytka:
-        pered_komitom()
+        pered_komitom(a.meta)
         od, v = odynytsi(os.path.join(a.robota, f'v{a.nomer}.jsonl')), vychytani(pam)
         ua = [ua_odynytsi(pam, x['t'], x['o']) for x in od]
         n = sum(khesh(x['t'], x['o'], u) in v for x, u in zip(od, ua))
@@ -412,7 +425,7 @@ def cmd_komit(a):
     nema = bez_perekladu(odynytsi(shliakh(a, '.jsonl')), pam)
     if nema:
         raise SystemExit(f"порцію {a.nomer} не зведено: бракує {', '.join(map(str, nema))}")
-    pered_komitom()
+    pered_komitom(a.meta)
     with open(shliakh(a, '.celex'), encoding='utf-8') as f:
         celex = {x.strip() for x in f}
     usi = list(pereklad.rishennia(a.meta, a.z))
@@ -448,7 +461,9 @@ def main():
             x.add_argument('--vychytka', action='store_true', help='коміт частини вичитки, а не порції перекладу')
         if k == 'vychytka':
             x.add_argument('--kb', type=int, default=80, help='обсяг частини, КБ')
-            x.add_argument('--vybirka', type=int, default=0, help='стільки випадкових одиниць решти, а не наступна частина підряд')
+            x.add_argument('--vybirka', type=int, default=0, help='стільки випадкових одиниць, а не наступна частина підряд')
+            x.add_argument('--hrupa', choices=list(HRUPY), default='reshta', help='звідки вибірка: значення 1 і 3 чи решта')
+            x.add_argument('--typ', choices=['r', 'w'], help='лише пункти резолютивних частин (r) чи лише фрагменти ключових слів (w)')
         if k == 'vychytano':
             x.add_argument('--krim', default='', help='номери, які не позначати вичитаними')
     a = ap.parse_args()
