@@ -390,6 +390,9 @@ class ZvirkaNazv(unittest.TestCase):
                          'Brasserie Nationale (раніше Brasseries Funck-Bricher і Bofferding) і Munhowen SA несуть власні судові витрати та судові витрати Європейської Комісії;')
         self.assertTrue(u('Orders adp Merkur GmbH to bear its own costs and to pay the costs incurred by Play\u2019n GO Marks ltd.;').endswith('GO Marks ltd.;'))
         self.assertIn('витрати Gall-Pharma GmbH.', u('L\u2019EUIPO supportera ses propres dépens ainsi que les dépens de Gall \u2011 Pharma GmbH.'))
+        pam = p.Pamiat()
+        pam.punkty['Area of 0.5 km 2.'] = 'Площа 0,5 км 2.'
+        self.assertEqual(pam.punkt_ua('Area of 0.5 km 2.'), 'Площа 0,5 км\u00b2.')
         self.assertIn(' та всі судові витрати VT ', u('Orders the European Commission, in addition to bearing its own costs, to pay all of the costs incurred by VT both in the proceedings at first instance and in the appeal proceedings.'))
 
     def test_u_perevirtsi(self):

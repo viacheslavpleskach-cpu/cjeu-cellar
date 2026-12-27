@@ -1137,6 +1137,7 @@ class Pamiat:
         u = u and re.sub(r', (?:formerly|anciennement) ([^,]+?) (?=нес(?:е|уть)\b)', r', раніше \1, ', u)       # (1.5.1)
         u = u and re.sub(r'\((?:formerly|anciennement) ([^()]*)\)', lambda m: '(раніше ' + re.sub(r' (?:and|et) ', ' і ', m[1]) + ')', u)
         u = u and re.sub(r'(?<=[^\W\d_]) \u2011 (?=[^\W\d_])', '-', u)       # «Baden ‑ Württemberg» — розірваний дефіс CELLAR (1.8.1)
+        u = u and re.sub(r'(?<=\d )(км|м|см|мм) 2(?![\d]|[.,]\d)', '\\1\u00b2', u)       # «0,5 км 2» — верхній індекс, утрачений у CELLAR (1.8.1)
         if u and '\u00ab' not in u:
             u = re.sub('\u201c([^\u201c\u201d\u00ab\u00bb]+)\u201d(?!\\w)', '\u00ab\\1\u00bb', u)       # “VEB.RF” → «VEB.RF»; усередині «…» лапки “…” лишаються (1.5.1)
         u = u and re.sub('\u00ab[ \u00a0\u202f]+|[ \u00a0\u202f]+\u00bb', lambda m: m[0].strip(' \u00a0\u202f'), u)       # « Lukoil » → «Lukoil» (1.7.1)
