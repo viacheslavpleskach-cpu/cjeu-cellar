@@ -662,6 +662,9 @@ def _nazva(z):
     # звернення з тире в назві суду чи держави («…: Finanzgericht Hamburg - Germany.»): за ним — справжній ланцюжок
     if not zapyty and slova and _CHASTYNA_ZAPYT.match(slova[0]) and (len(slova) > 1 or ' ruling from ' in slova[0]):
         zapyty.append(slova.pop(0))
+    # англійська назва без ланцюжка («…#Case T-49/23.»), а у французькій він є (27.12.2026: 1 862 рішення, з 2020 р. — 220)
+    if not slova and z['nazva_en'] and z['nazva_fr']:
+        slova = [x for x in (_nazva({'nazva_en': '', 'nazva_fr': z['nazva_fr']})[2],) if x]
     zapyty = [x for x in zapyty if not x.endswith(' null.')]     # «from null» — у джерелі не зазначено суд
     if zapyty:
         nazva = ' '.join([nazva] + zapyty)

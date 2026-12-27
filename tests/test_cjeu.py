@@ -99,6 +99,16 @@ class NazvaCellar(unittest.TestCase):
         self.assertEqual(self.nazva("J#A v B.#Request for a preliminary ruling from the Apelativen sad - Sofia.#Case C-1/20.")[2], "")
         self.assertEqual(self.nazva("J#A v B.#Reference for a preliminary ruling – VAT.#Case C-1/20.")[2], "Reference for a preliminary ruling – VAT.")
 
+    def test_slova_z_frantsuzkoi(self):
+        """Англійська назва без ланцюжка — ключові слова з французької; решта полів лишається англійською (27.12.2026)."""
+        en = "Judgment of 29 May 2024.#Angel Angelidis v European Parliament.#Case T-49/23."
+        fr = "Arrêt du 29 mai 2024.#Angel Angelidis contre Parlement européen.#Fonction publique – Responsabilité.#Affaire T-49/23."
+        self.assertEqual(self.nazva(en, fr), ("Judgment of 29 May 2024.", "Angel Angelidis v European Parliament.",
+                                              "Fonction publique – Responsabilité.", "eng"))
+        self.assertEqual(self.nazva("J#A v B.#Taxation.#Case C-1/20.", "A#A contre B.#Fiscalité.#Affaire C-1/20.")[2], "Taxation.")
+        self.assertEqual(self.nazva("J#A v B.#Request for a preliminary ruling from the Tribunalul Olt.#Case C-1/20.",
+                                    "A#A contre B.#Demande de décision préjudicielle, introduite par le Tribunalul Olt.#Affaire C-1/20.")[2], "")
+
     def test_stattia_19_lyshe_teu(self):
         rx = zbir.ZMIST["sudova_vlada"]
         for t in ("Second subparagraph of Article 19(1) TEU", "Article 19(1), second subparagraph, TEU", "Article 19(1) TEU"):
