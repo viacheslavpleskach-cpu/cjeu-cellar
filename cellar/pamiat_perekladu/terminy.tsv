@@ -56,3 +56,6 @@ Members? of (?:the )?(?:European )?Parliament	(?i)член\w* (?:Європей�
 (?i)\bimplementing (?:regulation|decision|directive|act)|(?:règlement|décision|directive|acte)s? d.exécution	(?i)\bвиконавч\w+ (?:регламент|рішен|директив|акт)	імплементаційний (Implementing Regulation — Імплементаційний регламент)
 (?i)food supplement|compléments? alimentaire	(?i)харчов\w* добав	дієтична добавка
 excise dut|droits? d.accise	(?i)акцизн\w+ зб[оі]р	акцизний податок
+(?is)^(?!.*\bargument).*\bpleas?\b	\b[Дд]ов(?:ід|од(?:у|ом|і|и|ів|ам|ами|ах))\b	підстава (plea in law); довід — для argument
+(?i)\barguments?\b(?! against)	(?i)\bаргумент(?:и|ів|ам|ами|ах)\b	доводи
+(?i)plea of inadmissibility|objection of inadmissibility	(?i)заперечен\w+ щодо (?:не)?прийнятн	заперечення проти прийнятності
