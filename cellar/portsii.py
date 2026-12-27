@@ -26,11 +26,17 @@
         вибіркова вичитка решти (без значення 1 і 3): 300 випадкових невичитаних одиниць, вибір визначає номер частини; скільки
         з них виправлено, vychytano записує у vybirka.tsv, а lyshylosia показує частку з межами 95 %;
         --hrupa 13 — вибірка зі значення 1 і 3; --typ r чи --typ w — лише пункти чи лише фрагменти (також для частин підряд)
+        --dzherelo pravyla — лише одиниці, складені правилами, стисло: одиниці одного шаблону (різні лише назвами, датами, номерами) —
+        перша повністю, решта підстановками «N: …», нетипові — повністю; --dzherelo pamiat — решта (з 1.5.0)
   python3 -I cellar/portsii.py vychytano 1 --meta cellar-meta.sqlite --robota ../robota [--krim 5,17] [--popry 9]
         виправлення — v1_ua.txt: «N|новий переклад» або «N:старе=>нове» (старе трапляється в перекладі рівно раз; рядків з
         тим самим N може бути кілька); решту одиниць частини, крім --krim, позначає вичитаними і показує, скільки лишилося
   python3 -I cellar/portsii.py lyshylosia --meta cellar-meta.sqlite
   python3 -I cellar/portsii.py komit 1 --vychytka --meta cellar-meta.sqlite --robota ../robota
+  python3 -I cellar/portsii.py tsykl 1 --dali 2 --typ r --meta cellar-meta.sqlite --robota ../robota [--pravyla z.tsv --opys "Переклад: …" [--terminy t.tsv]]
+        увесь цикл однією командою (з 1.5.0): внести виправлення частини 1, перевірка, тести, коміт → зведення різнобою окремим комітом
+        разом із новими рядками terminy.tsv (не пройшло перевірку чи тести — відкочується лише зведення) → видати частину 2 з тими
+        самими --typ, --dzherelo, --kb. Запускати на передньому плані; після збою — та сама команда: зроблений коміт частини пропускається
 Зведення різнобою в усій пам'яті (з 1.4.0):
   python3 -I cellar/portsii.py zvedennia pravyla.tsv --meta cellar-meta.sqlite [--tykho] [--zapysaty [--opys "Переклад: …"]]
         правила — рядки «вираз оригіналу<TAB>вираз перекладу<TAB>заміна» (регулярні вирази; у заміні \\1 — група, {п} — буква «п» того
@@ -56,7 +62,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(KORIN, 'cellar'))
 import pereklad  # noqa: E402
 
-VERSIIA = '1.4.0'
+VERSIIA = '1.5.0'
 MEZHA = 28000
 AVTOR = "В'ячеслав Плескач"
 PAMIAT = 'cellar/pamiat_perekladu'
@@ -278,6 +284,70 @@ def zhornuty_paru(o, u, mk):
     return o, u
 
 
+_DATA = re.compile(r'\b\d{1,2} (?:[A-Z][a-zûé]+|[a-zûé]+|[а-яіїєґ]+) (?:19|20)\d\d(?: року)?')
+_NOMER = re.compile(r'\b[A-Z]{1,2}[-\u2010\u2011]\d+/\d\d(?: [A-Z][A-Z()]*)*|\b\d[\d/.]*(?: \d{3})*\b')
+_LATYNA = re.compile(r'[^\sА-Яа-яІЇЄҐіїєґ§]+(?: [^\sА-Яа-яІЇЄҐіїєґ§]+)*')     # в українському перекладі латиницею — лише назви й скорочення
+_RADY_UA = 'перш друг трет четверт п.ят шост сьом восьм дев.ят десят велик'.split()
+
+
+def vyhliad(o, u):
+    """(шаблон пари, підстановки) — дати, номери, латинські назви, дослівно спільні для обох мов, і номер апеляційної ради замінено
+    позначками §1, §2… за порядком в оригіналі, тож переставлені сторони чи номери дають інший шаблон; крапку й «;» у кінці,
+    однакові в обох мовах, відкинуто. Переклади правил з однаковим шаблоном відрізняються лише підстановками: досить прочитати один."""
+    def nomer(x):                     # тимчасова позначка — символ приватної ділянки Юнікоду
+        znaky.append(x)
+        return chr(0xE000 + len(znaky) - 1)
+    znaky = []
+    o, u = (x.replace('\u2019', "'").strip() for x in (o, u))
+    if o[-1:] in ('.', ';') and o[-1:] == u[-1:]:
+        o, u = o[:-1].rstrip(), u[:-1].rstrip()
+    daty = [m[0] for m in _DATA.finditer(o)]
+    if len(daty) == len(_DATA.findall(u)):                                      # дати записано по-різному — за порядком; збіг звіряє perevirka
+        for d in daty:
+            z = nomer(d)
+            o, u = _DATA.sub(z, o, count=1), _DATA.sub(z, u, count=1)
+    spilni = {m[0].strip(' ,;:"«»()') for m in _LATYNA.finditer(u)}
+    spilni = {x for x in spilni if re.search(r'[^\W\d_]', x) and x != 'EUIPO'}
+    for v in (spilni, {m[0] for m in _NOMER.finditer(o)}):
+        for n in sorted(v, key=lambda x: (-len(x), x)):
+            r = re.compile(r'(?<!\w)' + re.escape(n) + r'(?!\w)')
+            if r.search(o) and r.search(u):
+                z = nomer(n)
+                o, u = r.sub(z, o), r.sub(z, u)
+    a = re.search(r'\b(\w+)(?= Board of Appeal| [Cc]hambre de recours)', o)
+    b = re.search(r'\w+(?:\'\w+)?(?= апеляційної ради)', u)
+    k = pereklad._PORIADK.get(a[1]) if a and b else None
+    if k is not None and re.match(_RADY_UA[k], b[0].lower()):
+        z = nomer(a[1])
+        o, u = o[:a.start()] + z + o[a.end():], u[:b.start()] + z + u[b.end():]
+    pid = {}
+    for m in re.finditer('[\ue000-\uf8ff]', o):
+        pid.setdefault(m[0], len(pid) + 1)
+    o, u = (re.sub('[\ue000-\uf8ff]', lambda m: f'§{pid[m[0]]}' if m[0] in pid else m[0], x) for x in (o, u))
+    return (o, u), [znaky[ord(z) - 0xE000] for z in pid]
+
+
+def stysnuty(od, mk, mezha=2):
+    """Рядки одиниць, перекладених правилами: спершу групи від mezha одиниць одного шаблону (перша — повністю, решта — підстановками),
+    потім нетипові — повністю."""
+    hrupy, out = {}, []
+    for i, x in enumerate(od, 1):
+        sh, pid = vyhliad(x['o'], x['u'])
+        hrupy.setdefault((x['t'], *sh), []).append((i, x, pid))
+    vsi = sorted(hrupy.values(), key=lambda g: (len(g) < mezha, -len(g) if len(g) >= mezha else 0, g[0][0]))
+    for g in vsi:
+        povni = g[:1] if len(g) >= mezha else g
+        if len(g) >= mezha:
+            out.append(f'## шаблон, одиниць {len(g)}\n')
+        elif out and not any(x.startswith('## нетипові') for x in out) or not out:
+            out.append('## нетипові\n')
+        for i, x, _ in povni:
+            o, u = zhornuty_paru(x['o'], x['u'], mk)
+            out.append(f"{i}{x['t']}|{o}\n  = {u}\n")
+        out += [f"  {i}: {'; '.join(pid) or 'без підстановок'}\n" for i, _, pid in g[len(povni):]]
+    return out, sum(len(g) >= mezha for g in vsi)
+
+
 def cmd_vychytka(a):
     f = os.path.join(a.robota, f'v{a.nomer}.jsonl')
     if os.path.exists(f) and not a.zanovo:
@@ -293,6 +363,9 @@ def cmd_vychytka(a):
         rishennia = [(hr, c, n, odr) for hr, c, n, odr in rishennia if hr == holovna]
     if a.typ:                         # лише пункти резолютивних частин (r) або лише фрагменти ключових слів (w)
         rishennia = [(hr, c, n, [x for x in odr if x[0] == a.typ]) for hr, c, n, odr in rishennia]
+    if a.dzherelo:                    # переклад узято з пам'яті чи складено правилами
+        z_pam = {'w': pam.slova, 'r': pam.punkty}
+        rishennia = [(hr, c, n, [x for x in odr if (x[1] in z_pam[x[0]]) == (a.dzherelo == 'pamiat')]) for hr, c, n, odr in rishennia]
     if a.vybirka:
         ye = sorted({khesh(*x) for _, _, _, odr in rishennia for x in odr} & usi - vzhe)
         vybir = set(random.Random(a.nomer).sample(ye, min(a.vybirka, len(ye))))
@@ -325,12 +398,15 @@ def cmd_vychytka(a):
             h.write(HRUPY[a.hrupa])
     elif os.path.exists(poznachka):
         os.remove(poznachka)
-    fajly = []
+    rishen, fajly, prymitka = sum(x.startswith('## ') for x in t), [], ''
+    if a.dzherelo == 'pravyla':
+        t, k = stysnuty(od, mk)
+        prymitka = f', шаблонів {k}'
     for i, ch in enumerate(podilyty(''.join(t)), 1):
         fajly.append(os.path.join(a.robota, f'v{a.nomer}_{i}.txt'))
         with open(fajly[-1], 'w', encoding='utf-8') as h:
             h.write(ch)
-    print(f"вичитка {a.nomer}: одиниць {len(od)}, рішень {sum(x.startswith('## ') for x in t)}, частини: {', '.join(fajly)}")
+    print(f"вичитка {a.nomer}: одиниць {len(od)}, рішень {rishen}{prymitka}, частини: {', '.join(fajly)}")
     return 0
 
 
@@ -529,10 +605,53 @@ def cmd_komit(a):
     return 0
 
 
+def cmd_tsykl(a):
+    """Частину N внести й закомітити → звести різнобій (--pravyla, --terminy) окремим комітом → видати частину --dali."""
+    novi = []
+    if bool(a.pravyla) != bool(a.opys) or a.terminy and not a.pravyla:
+        raise SystemExit('--pravyla і --opys — лише разом, --terminy — лише з ними')
+    if git('status', '--porcelain', '--', PAMIAT):
+        raise SystemExit('у пам’яті перекладу вже є незакомічені зміни — спершу закомітити або прибрати їх')
+    if a.pravyla:
+        pravyla_zvedennia(a.pravyla)  # помилка у файлі правил — до першої зміни
+    if a.terminy:
+        with open(a.terminy, encoding='utf-8') as f:
+            novi = [r.rstrip('\n') for r in f if r.strip()]
+        for r in novi:
+            if r[0] != '#' and len(r.split('\t')) != 3:
+                raise SystemExit(f'--terminy: має бути «вираз оригіналу<TAB>небажаний варіант<TAB>потрібний»: {r}')
+    if a.dali is not None and os.path.exists(os.path.join(a.robota, f'v{a.dali}.jsonl')) and not a.zanovo:
+        raise SystemExit(f'частину {a.dali} вже видано; повторити — --zanovo')
+    if re.search(rf'^Вичитка для Judex: частина {a.nomer} — ', git('log', '-200', '--format=%s'), re.M):
+        print(f'частину {a.nomer} вже закомічено — крок пропущено')
+    else:
+        if cmd_vychytano(a):
+            raise SystemExit(f'частину {a.nomer} внесено із зауваженнями — виправити v{a.nomer}_ua.txt, прибрати внесене '
+                             f'(git checkout -- {PAMIAT}) і повторити; коміт не зроблено')
+        cmd_komit(argparse.Namespace(**{**vars(a), 'vychytka': True}))
+    if a.pravyla:
+        try:
+            if cmd_zvedennia(argparse.Namespace(pravyla=a.pravyla, zapysaty=True, tykho=a.tykho, opys=None, meta=None)):
+                raise SystemExit('зведення має зауваження')
+            if novi:
+                with open(os.path.join(KORIN, PAMIAT, 'terminy.tsv'), 'r+', encoding='utf-8') as f:
+                    ye = f.read()
+                    f.write(''.join(r + '\n' for r in novi if r not in ye.splitlines()))
+            pered_komitom(a.meta)
+            zakomityty(a.opys)
+        except BaseException:         # перед зведенням пам'ять збігалася з комітом, тож відкочується лише воно
+            git('checkout', '--', PAMIAT)
+            print('ЗВЕДЕННЯ ВІДКОЧЕНО: пам’ять — як після останнього коміту; виправити правила й повторити ту саму команду')
+            raise
+    if a.dali is None:
+        return 0
+    return cmd_vychytka(argparse.Namespace(**{**vars(a), 'nomer': a.dali}))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='k', required=True)
-    for k in ('pidhotuvaty', 'zvesty', 'zvirka', 'komit', 'vychytka', 'vychytano', 'lyshylosia'):
+    for k in ('pidhotuvaty', 'zvesty', 'zvirka', 'komit', 'vychytka', 'vychytano', 'lyshylosia', 'tsykl'):
         x = sp.add_parser(k)
         if k != 'lyshylosia':
             x.add_argument('nomer', type=int)
@@ -542,20 +661,27 @@ def main():
             x.add_argument('--z', default='2020')
         if k == 'pidhotuvaty':
             x.add_argument('--rishen', type=int, default=50)
-        if k in ('pidhotuvaty', 'vychytka'):
+        if k in ('pidhotuvaty', 'vychytka', 'tsykl'):
             x.add_argument('--zanovo', action='store_true')
-        if k in ('zvesty', 'vychytano'):
+        if k in ('zvesty', 'vychytano', 'tsykl'):
             x.add_argument('--popry', default='', help='номери через кому')
         if k == 'zvirka':
             x.add_argument('--skilky', type=int, default=4)
         if k == 'komit':
             x.add_argument('--vychytka', action='store_true', help='коміт частини вичитки, а не порції перекладу')
-        if k == 'vychytka':
+        if k in ('vychytka', 'tsykl'):
             x.add_argument('--kb', type=int, default=80, help='обсяг частини, КБ')
             x.add_argument('--vybirka', type=int, default=0, help='стільки випадкових одиниць, а не наступна частина підряд')
             x.add_argument('--hrupa', choices=list(HRUPY), default='reshta', help='звідки вибірка: значення 1 і 3 чи решта')
             x.add_argument('--typ', choices=['r', 'w'], help='лише пункти резолютивних частин (r) чи лише фрагменти ключових слів (w)')
-        if k == 'vychytano':
+            x.add_argument('--dzherelo', choices=['pamiat', 'pravyla'], help='лише переклади з пам’яті чи лише складені правилами (стислий перелік за шаблонами)')
+        if k == 'tsykl':
+            x.add_argument('--dali', type=int, help='номер наступної частини')
+            x.add_argument('--pravyla', help='файл правил зведення (поза репозиторієм)')
+            x.add_argument('--opys', help='опис коміту зведення')
+            x.add_argument('--terminy', help='файл рядків, які дописати в terminy.tsv у тому самому коміті')
+            x.add_argument('--tykho', action='store_true', help='не показувати кожної заміни зведення')
+        if k in ('vychytano', 'tsykl'):
             x.add_argument('--krim', default='', help='номери, які не позначати вичитаними')
     x = sp.add_parser('zvedennia')
     x.add_argument('pravyla', help='файл правил (поза репозиторієм)')

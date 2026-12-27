@@ -323,6 +323,17 @@ class PerevirkaZPravylamy(unittest.TestCase):
         pam = p.Pamiat()
         self.assertEqual(p.nevidomi_slova(list(pam.slova.values()) + list(pam.punkty.values()), p.pravopys_vyniatky()), {})
 
+    @unittest.skipUnless(p._slovnyk_uk(), 'немає pymorphy3')
+    def test_uzhodzhennia(self):
+        for x in ('видачу цього довідки A1', 'цей рішення', 'у цій провадженні', 'процесуальна строк', 'компетентного органом', 'цю держави-члена'):
+            self.assertEqual(len(p.neuzhodzheni([x], set())), 1, x)
+        for x in ('для цього інформація потрібна', 'при цьому держави мають', 'ця особа', 'ці держави-члени', 'цій державі-члені', 'абзац другий пункту 1',
+                  'визнати недійсним договір', 'наданий прокуратурою', 'на світовому і європейському рівнях', 'тотожних товарам', 'цієї ПДВ-групи'):
+            self.assertEqual(p.neuzhodzheni([x], set()), {}, x)
+        self.assertEqual(p.neuzhodzheni(['цим поділ'], {'цим поділ'}), {})
+        pam = p.Pamiat()
+        self.assertEqual(p.neuzhodzheni(list(pam.slova.values()) + list(pam.punkty.values()), p.uzhodzhennia_vyniatky()), {})
+
 
 class ZvirkaNazv(unittest.TestCase):
     """Латинські назви в перекладі: дослівно, без поділу на «і», з крапкою скорочення (1.6.0)."""

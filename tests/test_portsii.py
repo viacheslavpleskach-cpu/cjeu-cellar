@@ -253,6 +253,79 @@ class PovnyiShliakh(unittest.TestCase):
             self.pyshy('z.tsv', pohano)
             self.assertNotEqual(self.kom('zvedennia', z).returncode, 0, pohano)
 
+    def test_tsykl(self):
+        """Одна команда: виправлення → коміт → зведення → коміт → наступна частина; невдале зведення відкочується, повтор не дублює коміту."""
+        pam = os.path.join(self.repo, 'cellar', 'pamiat_perekladu')
+        def chytaty(f):
+            with open(os.path.join(pam, f), encoding='utf-8') as h:
+                return h.read()
+        with open(os.path.join(pam, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
+            f.write('Aid scheme\tПрограма допомоги\nMilk\tМолоко\nRule of law\tПанування права\n')
+        with open(os.path.join(pam, 'punkty.jsonl'), 'w', encoding='utf-8') as f:
+            f.write('{"o": "Article 2 TEU applies.", "u": "Стаття 2 ДЄС застосовується."}\n')
+        self.git('commit', '-q', '-am', 'pamiat')
+        self.kom('vychytka', '1', '--kb', '0')
+        z, d = os.path.join(self.rob, 'z.tsv'), os.path.join(self.rob, 't.tsv')
+        self.pyshy('v1_ua.txt', '1|Верховенство права\n')
+        self.pyshy('z.tsv', 'Milk\tМолоко\tМолоко сире\n')
+        self.pyshy('t.tsv', 'Aid scheme\tПрограма допомоги\tСхема допомоги\n')   # нове правило суперечить пам'яті — зведення не пройде
+        self.assertIn('лише разом', self.kom('tsykl', '1', '--pravyla', z).stderr)
+        k = ('tsykl', '1', '--dali', '2', '--pravyla', z, '--opys', 'Переклад: молоко', '--terminy', d)
+        r = self.kom(*k)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('ЗВЕДЕННЯ ВІДКОЧЕНО', r.stdout)
+        self.assertEqual(self.git('status', '--porcelain', '--', 'cellar'), '')
+        self.assertTrue(self.git('log', '-1', '--format=%s').startswith('Вичитка для Judex: частина 1 — 2 одиниць, виправлено 1'))
+        self.assertIn('Milk\tМолоко\n', chytaty('slovnyk.tsv'))
+        self.assertFalse(os.path.exists(os.path.join(self.rob, 'v2.jsonl')))
+        self.pyshy('t.tsv', 'Milk\tкефір\tмолоко\n')
+        r = self.kom(*k)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('крок пропущено', r.stdout)
+        self.assertEqual(self.git('log', '-1', '--format=%an|%s'), s.AVTOR + '|Переклад: молоко')
+        self.assertIn('Milk\tМолоко сире', chytaty('slovnyk.tsv'))
+        self.assertTrue(chytaty('terminy.tsv').endswith('Milk\tкефір\tмолоко\n'))
+        self.assertEqual({x['o'] for x in s.odynytsi(os.path.join(self.rob, 'v2.jsonl'))}, {'Milk', 'Aid scheme'})
+        self.pyshy('v2_ua.txt', '1:немає=>щось\n')
+        self.assertIn('трапляється 0 раз', self.kom('tsykl', '2', '--dali', '3').stderr)
+        self.assertEqual(self.git('log', '-1', '--format=%s'), 'Переклад: молоко')
+        with open(os.path.join(pam, 'nazvy.tsv'), 'a', encoding='utf-8') as f:
+            f.write('# чужа зміна\n')
+        self.assertIn('незакомічені зміни', self.kom('tsykl', '2').stderr)
+
+    def test_dzherelo(self):
+        with open(os.path.join(self.repo, 'cellar', 'pamiat_perekladu', 'punkty.jsonl'), 'w', encoding='utf-8') as f:
+            f.write('{"o": "Article 2 TEU applies.", "u": "Стаття 2 ДЄС застосовується."}\n')
+        c = sqlite3.connect(self.meta)
+        for n, x in ((1, 'Orders Acme SA to pay the costs.'), (2, 'Orders Beta of Turku Oy to pay the costs;'), (3, 'Article 2 TEU applies.')):
+            c.execute('UPDATE rishennia SET rezoliutyvna = ? WHERE celex = ?', (VSTUP + x, f'62020CJ000{n}'))
+        c.commit()
+        c.close()
+        r = self.kom('vychytka', '1', '--typ', 'r', '--dzherelo', 'pravyla')
+        self.assertIn('одиниць 2, рішень 2, шаблонів 1', r.stdout, r.stderr)
+        with open(os.path.join(self.rob, 'v1_1.txt'), encoding='utf-8') as f:
+            t = f.read()
+        self.assertIn('## шаблон, одиниць 2\n1r|Orders Acme SA to pay the costs.\n  = Acme SA несе судові витрати.\n  2: Beta of Turku Oy\n', t)
+        self.pyshy('v1_ua.txt', '')
+        self.assertIn('виправлено 0, без позначки: немає', self.kom('vychytano', '1').stdout)
+        self.kom('vychytka', '2', '--typ', 'r', '--dzherelo', 'pamiat')
+        self.assertEqual([x['o'] for x in s.odynytsi(os.path.join(self.rob, 'v2.jsonl'))], ['Article 2 TEU applies.'])
+
+    def test_vyhliad(self):
+        """Переставлені сторони, інший номер ради чи пропущене слово — інший шаблон, а не прихована помилка."""
+        o = 'Orders {} to bear its own costs and to pay those incurred by {}.'
+        u = '{} несе власні судові витрати та судові витрати {}.'
+        dobre = s.vyhliad(o.format('Acme SA', 'Beta Ltd'), u.format('Acme SA', 'Beta Ltd'))
+        self.assertEqual(dobre[1], ['Acme SA', 'Beta Ltd'])
+        self.assertEqual(dobre[0], s.vyhliad(o.format('Zeta am See GmbH', 'X'), u.format('Zeta am See GmbH', 'X'))[0])
+        self.assertNotEqual(dobre[0], s.vyhliad(o.format('Acme SA', 'Beta Ltd'), u.format('Beta Ltd', 'Acme SA'))[0])
+        o = 'Annuls the decision of the {} Board of Appeal of 2 May 2021 (Case R {});'
+        u = 'Скасувати рішення {} апеляційної ради від 2 травня 2021 року (справа R {});'
+        dobre = s.vyhliad(o.format('Second', '1/2020-2'), u.format('Другої', '1/2020-2'))[0]
+        self.assertEqual(dobre, s.vyhliad(o.format('Fifth', '77/2019-5'), u.format("П'ятої", '77/2019-5'))[0])
+        self.assertNotEqual(dobre, s.vyhliad(o.format('Fifth', '77/2019-5'), u.format('Другої', '77/2019-5'))[0])
+        self.assertNotEqual(dobre, s.vyhliad(o.format('Fifth', '77/2019-5'), u.format("П'ятої", '78/2019-5'))[0])
+
     def test_avtor(self):
         self.kom('pidhotuvaty', '78', '--rishen', '1')
         self.pyshy('p78_ua.txt', '1|Верховенство права\n2|Стаття 2 ДЄС застосовується.\n')

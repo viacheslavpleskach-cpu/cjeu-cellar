@@ -30,10 +30,12 @@
   python3 -I cellar/pereklad.py dodaty ch_ua.jsonl     перевірити переклади ({"o","u","t": "w"|"r"}) і додати в пам'ять
   python3 -I cellar/pereklad.py perevirka [--riznobii]   уся пам'ять: лапки, пробіли, повтори слів, мішані абетки, залишки макросів
         і небажані варіанти термінів (pamiat_perekladu/terminy.tsv); --riznobii — ще й різні переклади оригіналів, що
-        відрізняються лише артиклем чи регістром (довідково). Код 1 — є зауваження; ту саму перевірку виконують тести
+        відрізняються лише артиклем чи регістром (довідково). Код 1 — є зауваження; ту саму перевірку виконують тести.
+        З 1.8.0 — ще й узгодження сусідніх слів («цього довідки»; потрібен pymorphy3), винятки — uzhodzhennia --pryiniaty
 """
 import argparse
 import collections
+import functools
 import json
 import os
 import re
@@ -44,7 +46,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.7.1'
+VERSIIA = '1.8.0'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -1635,6 +1637,71 @@ def nevidomi_slova(teksty, vyniatky):
     return {x: t for x, t in sorted(pershi.items()) if x not in vyniatky and not m.word_is_known(x) and not m.word_is_known(x.replace("'", '\u2019'))}
 
 
+# ---------- узгодження прикметника чи «цей» з іменником (1.8.0) ----------
+_VKAZ = set('цей ця це ці цього цьому цим цієї цій цю цією цих цими тієї тією'.split())
+_VKAZ_SAMI = {'це', 'цього', 'цьому', 'цим'}                 # після прийменника — часто самостійні: «для цього інформація …»
+_PRYIM = set('для при в у від до внаслідок щодо із з зі на за про без після через крім попри проти під над перед між'.split())
+_SPOL = {'і', 'та', 'й', 'чи', 'або'}
+_PORIADKOVI = re.compile(r'(?:перш|друг|трет|четверт|п.ят|шост|сьом|восьм|дев.ят|десят)\w+$')          # «абзац другий пункту 1»
+# прикметники, що керують давальним («тотожний марці»), і присудки в орудному («визнати недійсним договір»), іменник «керуючий»
+_Z_DAVALNYM = re.compile(r"(?:властив|притаманн|рівнозначн|рівноцінн|рівн|тотожн|належн|еквівалентн|н?е?пропорційн|доступн|відом|подібн)\w+$")
+_PRYSUDOK = re.compile(r'(?:не)?(?:дійсн|чинн|прийнятн|законн|складн|можлив|правомірн|обов.язков|справедлив|потрібн)(?:им|ою|ими)$|керуюч')
+
+
+def uzhodzhennia_vyniatky(teka=TEKA):
+    f = os.path.join(teka, 'uzhodzhennia.txt')
+    if not os.path.exists(f):
+        return set()
+    with open(f, encoding='utf-8') as h:
+        return {x.strip() for x in h if x.strip() and x[0] != '#'}
+
+
+def neuzhodzheni(teksty, vyniatky):
+    """{'цього довідки': приклад} — сусідні прикметник або «цей» та іменник, які не збігаються ні за одним розбором (рід, число, відмінок);
+    None — словника немає. Не бачить дієприкметника з керованим словом («наданий прокуратурою»), орудного присудка («визнати нечинним»)
+    і слів, між якими стоїть щось іще."""
+    m = _slovnyk_uk()
+    if m is None:
+        return None
+    rozbir = functools.lru_cache(None)(lambda w: [x.tag for x in m.parse(w)])
+
+    def razom(x, y):
+        if x.case and y.case and x.case != y.case or ('plur' in x) != ('plur' in y):         # у словнику подекуди немає відмінка — не помилка
+            return False
+        return 'plur' in x or not x.gender or not y.gender or x.gender == y.gender
+
+    @functools.lru_cache(None)
+    def pohana(a, b):
+        ta, vkaz = rozbir(a), a in _VKAZ
+        if not vkaz and not all(x.POS == 'ADJF' for x in ta) or not vkaz and all(x.case == 'ablt' for x in ta):
+            return False
+        for ch in filter(None, b.split('-')):                              # «держави-члена», «інтернет-платформу»: досить узгодження з однією частиною
+            tb = rozbir(ch)
+            if not all(y.POS == 'NOUN' for y in tb) or any(razom(x, y) for x in ta for y in tb):
+                return False
+            if not vkaz and any('pssv' in x for x in ta) and any(y.case in ('ablt', 'datv', 'gent') for y in tb):
+                return False
+            if _PORIADKOVI.match(a) and any(y.case == 'gent' for y in tb):
+                return False
+            if _Z_DAVALNYM.match(a) and any(y.case == 'datv' for y in tb) or not vkaz and _PRYSUDOK.match(a):
+                return False
+        return True
+
+    out = {}
+    for t in teksty:
+        slova = [(x[0].lower().replace('\u2019', "'"), x.start(), x.end()) for x in re.finditer(r"[А-ЯІЇЄҐа-яіїєґ'\u2019-]+", t)]
+        for i in range(1, len(slova)):
+            (a, s1, e1), (b, s2, e2) = slova[i - 1], slova[i]
+            if t[e1:s2] not in (' ', '\u00a0') or len(b) < 4 or t[s2:e2].isupper():
+                continue
+            pop = slova[i - 2][0] if i > 1 and t[slova[i - 2][2]:s1] == ' ' else ''
+            if a in _VKAZ_SAMI and pop in _PRYIM or a not in _VKAZ and pop in _SPOL:        # «на світовому і європейському рівнях»
+                continue
+            if f'{a} {b}' not in vyniatky and pohana(a, b):
+                out.setdefault(f'{a} {b}', t)
+    return dict(sorted(out.items()))
+
+
 def urivok(slovo, t, n=40):
     i = t.lower().replace('\u2019', "'").find(slovo)
     return t[max(0, i - n):i + len(slovo) + n]
@@ -1658,6 +1725,9 @@ def cmd_perevirka(a):
     for x, t in (nevid or {}).items():
         n += 1
         print(f'[правопис: «{x}» — виправити або, якщо слово правильне, pereklad.py pravopys --pryiniaty {x}] …{urivok(x, t)}…')
+    for x, t in (neuzhodzheni([u for _, u in pary + pravyla], uzhodzhennia_vyniatky()) or {}).items():
+        n += 1
+        print(f'[узгодження: «{x}» — виправити або, якщо правильно, pereklad.py uzhodzhennia --pryiniaty "{x}"] …{urivok(x, t)}…')
     r = riznobii(pary)
     if a.riznobii:
         for k, v in r.items():
@@ -1673,6 +1743,14 @@ def cmd_pravopys(a):
     with open(os.path.join(TEKA, 'pravopys.txt'), 'w', encoding='utf-8') as f:
         f.writelines(x + '\n' for x in sorted(v))
     print(f'винятків правопису: {len(v)}')
+
+
+def cmd_uzhodzhennia(a):
+    """Прийняти перевірені очима пари слів до винятків uzhodzhennia.txt."""
+    v = uzhodzhennia_vyniatky() | {x.strip().lower() for x in a.pryiniaty.split('|') if x.strip()}
+    with open(os.path.join(TEKA, 'uzhodzhennia.txt'), 'w', encoding='utf-8') as h:
+        h.write('# сусідні слова, які словник вважає неузгодженими, — перевірено очима\n' + ''.join(x + '\n' for x in sorted(v)))
+    print(f'винятків узгодження: {len(v)}')
 
 
 def cmd_latynka(a):
@@ -1730,11 +1808,13 @@ def main():
     x.add_argument('--pryiniaty', required=True, help='правильні латинські вислови, яких немає в оригіналі, через |')
     x = sp.add_parser('akty')
     x.add_argument('--pryiniaty', required=True, help='номери актів через кому, напр. 2003/88')
+    x = sp.add_parser('uzhodzhennia')
+    x.add_argument('--pryiniaty', required=True, help='правильні пари слів, які словник вважає неузгодженими, через |')
     x = sp.add_parser('pravopys')
     x.add_argument('--pryiniaty', required=True, help='правильні слова, яких немає в словнику, через кому')
     a = ap.parse_args()
     sys.exit({'stan': cmd_stan, 'cherha': cmd_cherha, 'dodaty': cmd_dodaty, 'portsiia': cmd_portsiia, 'zlyty': cmd_zlyty,
-              'perevirka': cmd_perevirka, 'pravopys': cmd_pravopys, 'latynka': cmd_latynka}[a.k](a))
+              'perevirka': cmd_perevirka, 'pravopys': cmd_pravopys, 'uzhodzhennia': cmd_uzhodzhennia, 'latynka': cmd_latynka, 'akty': cmd_akty}[a.k](a))
 
 
 if __name__ == '__main__':
