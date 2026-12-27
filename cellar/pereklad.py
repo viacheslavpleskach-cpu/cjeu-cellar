@@ -222,7 +222,7 @@ def _storony():
              ('European Asylum Support Office', 'European Asylum Support Office (EASO)', 'EASO')),
             ('Європейський орган з цінних паперів і ринків (ESMA)', 'Європейського органу з цінних паперів і ринків (ESMA)',
              ('European Securities and Markets Authority', 'European Securities and Markets Authority (ESMA)', 'ESMA')),
-            ('Європейський орган страхування і пенсійного забезпечення (EIOPA)', 'Європейського органу страхування і пенсійного забезпечення (EIOPA)',
+            ('Європейський орган зі страхування та професійного пенсійного забезпечення (EIOPA)', 'Європейського органу зі страхування та професійного пенсійного забезпечення (EIOPA)',
              ('European Insurance and Occupational Pensions Authority', 'European Insurance and Occupational Pensions Authority (EIOPA)', 'EIOPA')),
             ('Агентство Європейського Союзу зі співробітництва у сфері кримінального правосуддя (Євроюст)', 'Агентства Європейського Союзу зі співробітництва у сфері кримінального правосуддя (Євроюсту)',
              ('European Union Agency for Criminal Justice Cooperation', 'European Union Agency for Criminal Justice Cooperation (Eurojust)', 'Eurojust')),
@@ -247,7 +247,7 @@ def _storony():
                        ('Croatia', 'de Croatie', 'Хорватія'), ('Iceland', "d'Islande", 'Ісландія'), ('Moldova', 'de Moldavie', 'Молдова')):
         dod('Республіка ' + ua, 'Республіки ' + ua, 'Republic of ' + en, 'République ' + fr)
     for ua1, kl in (('Латвійськ', ('Republic of Latvia', 'République de Lettonie')), ('Литовськ', ('Republic of Lithuania', 'République de Lituanie')),
-                    ('Грецьк', ('Hellenic Republic', 'République hellénique')), ('Французьк', ('French Republic', 'République française')),
+                    ('Грецьк', ('Hellenic Republic', 'République hellénique')), ('Французьк', ('French Republic', 'République française', 'Republic of France')),
                     ('Італійськ', ('Italian Republic', 'République italienne')), ('Португальськ', ('Portuguese Republic', 'République portugaise')),
                     ('Чеськ', ('Czech Republic', 'République tchèque')), ('Словацьк', ('Slovak Republic', 'République slovaque'))):
         dod(ua1 + 'а Республіка', ua1 + 'ої Республіки', *kl)
@@ -258,7 +258,7 @@ def _storony():
     dod('Сполучене Королівство', 'Сполученого Королівства', 'United Kingdom', 'Royaume-Uni')
     dod('Сполучені Штати Америки', 'Сполучених Штатів Америки', 'United States of America', "États-Unis d'Amérique")
     dod('Швейцарська Конфедерація', 'Швейцарської Конфедерації', 'Swiss Confederation', 'Confédération suisse')
-    for en, fr, a, b in (('Ireland', 'Irlande', 'Ірландія', 'Ірландії'), ('Hungary', 'Hongrie', 'Угорщина', 'Угорщини'), ('Romania', 'Roumanie', 'Румунія', 'Румунії'),
+    for en, fr, a, b in (('Ireland', 'Irlande', 'Ірландія', 'Ірландії'), ('Iceland', 'Islande', 'Ісландія', 'Ісландії'), ('Hungary', 'Hongrie', 'Угорщина', 'Угорщини'), ('Romania', 'Roumanie', 'Румунія', 'Румунії'),
                          ('Poland', 'Pologne', 'Польща', 'Польщі'), ('Germany', 'Allemagne', 'Німеччина', 'Німеччини'), ('Lithuania', 'Lituanie', 'Литва', 'Литви'),
                          ('Bulgaria', 'Bulgarie', 'Болгарія', 'Болгарії'), ('Cyprus', 'Chypre', 'Кіпр', 'Кіпру'), ('Malta', 'Malte', 'Мальта', 'Мальти'), ('France', 'France', 'Франція', 'Франції'),
                          ('Italy', 'Italie', 'Італія', 'Італії'), ('Spain', 'Espagne', 'Іспанія', 'Іспанії'), ('Greece', 'Grèce', 'Греція', 'Греції'), ('Austria', 'Autriche', 'Австрія', 'Австрії'),
