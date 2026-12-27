@@ -5,7 +5,8 @@
 
 Пам'ять перекладу прив'язано до самого тексту оригіналу, а не до номера рішення: якщо джерело змінить текст (наприклад,
 французький на англійський), старий переклад не підставиться, а рішення покажеться мовою оригіналу, доки не з'явиться новий.
-  pamiat_perekladu/slovnyk.tsv  — фрагмент ланцюжка ключових слів <TAB> українською;
+  pamiat_perekladu/slovnyk.tsv  — фрагмент ланцюжка ключових слів <TAB> українською; багатозначний фрагмент — парою із
+        сусіднім («Article 52(1) – Limitation» — «Обмеження», окремо «Limitation» — «Строк давності»; з 1.4.5);
   pamiat_perekladu/punkty.jsonl — {"o": пункт резолютивної частини, "u": українською};
   pamiat_perekladu/terminy.tsv  — вираз в оригіналі <TAB> небажаний варіант (регулярні вирази) <TAB> потрібний варіант;
   pamiat_perekladu/perevireno.txt — оригінали, переклад яких додано попри зауваження після ручної перевірки (--popry);
@@ -42,7 +43,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.4.4'
+VERSIIA = '1.4.5'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -972,10 +973,19 @@ class Pamiat:
     def slovo_ua(self, f):
         return self.slova.get(f) or posylannia_ua(f) or marka_ua(f)
 
+    def slova_odynytsi(self, w):
+        """[(фрагмент або пара сусідніх, що є в словнику, переклад або None)…] — пара уточнює багатозначний фрагмент."""
+        fr, out = frahmenty(w), []
+        while fr:
+            para = ' \u2013 '.join(fr[:2]) if len(fr) > 1 else None
+            n = 2 if para in self.slova else 1
+            out.append((para, self.slova[para]) if n == 2 else (fr[0], self.slovo_ua(fr[0])))
+            fr = fr[n:]
+        return out
+
     def slova_ua(self, w):
-        fr = frahmenty(w)
-        u = [self.slovo_ua(f) for f in fr]
-        if not fr or None in u:
+        u = [x for _, x in self.slova_odynytsi(w)]
+        if not u or None in u:
             return ''
         s = ' \u2013 '.join(u)
         return s[:1].upper() + s[1:] + '.'

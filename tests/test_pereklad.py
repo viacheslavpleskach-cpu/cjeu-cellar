@@ -33,6 +33,14 @@ class Pereklad(unittest.TestCase):
         self.assertEqual(self.pam.slova_ua('Rule of law – Independence of judges'), 'Верховенство права – Незалежність суддів.')
         self.assertFalse(self.pam.slova_ua('Rule of law – Something not translated'))      # без суміші мов
 
+    def test_bahatoznachnyi_frahment(self):
+        self.pam.slova.update({'Limitation': 'Строк давності', 'Article 52(1) \u2013 Limitation': 'Пункт 1 статті 52 \u2013 Обмеження'})
+        self.assertEqual(self.pam.slova_ua('Rule of law \u2013 Article 52(1) \u2013 Limitation'),
+                         'Верховенство права \u2013 Пункт 1 статті 52 \u2013 Обмеження.')
+        self.assertEqual(self.pam.slova_ua('Rule of law \u2013 Limitation'), 'Верховенство права \u2013 Строк давності.')
+        self.assertEqual([o for o, _ in self.pam.slova_odynytsi('Article 52(1) \u2013 Limitation \u2013 Rule of law')],
+                         ['Article 52(1) \u2013 Limitation', 'Rule of law'])
+
     def test_rezoliutyvna_lyshe_povnistiu(self):
         a = 'On those grounds, the Court (Grand Chamber) hereby rules: 1. Article 19(1) TEU must be interpreted as precluding such legislation. 2. '
         u = self.pam.rezoliutyvna_ua(a + 'Orders the European Commission to pay the costs.')

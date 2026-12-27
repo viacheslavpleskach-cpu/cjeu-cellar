@@ -49,7 +49,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(KORIN, 'cellar'))
 import pereklad  # noqa: E402
 
-VERSIIA = '1.2.0'
+VERSIIA = '1.2.1'
 MEZHA = 28000
 AVTOR = "В'ячеслав Плескач"
 PAMIAT = 'cellar/pamiat_perekladu'
@@ -176,7 +176,7 @@ def za_rishenniamy(pam, meta, z='2020'):
     r13 = {x[0] for x in pereklad.rishennia(meta, z, {'1', '3'})}
     out = []
     for celex, _, n, w, r, _ in pereklad.rishennia(meta, z):
-        od = [('w', x) for x in dict.fromkeys(pereklad.frahmenty(w))] + [('r', x) for _, x in pereklad.punkty(r)[1]]
+        od = [('w', x) for x in dict.fromkeys(o for o, _ in pam.slova_odynytsi(w))] + [('r', x) for _, x in pereklad.punkty(r)[1]]
         od = [(t, o, u) for t, o in od for u in [ua_odynytsi(pam, t, o)] if u]
         if od:
             out.append((celex in r13, celex, n, od))
