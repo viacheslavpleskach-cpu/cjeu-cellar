@@ -129,3 +129,5 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)transaction value	(?i)\bцін\w+ операці	вартість операції
 (?i)figurative	(?i)зображувальн\w+ марк(?!.{0,60}як торговельн)	зображувальна торговельна марка
 (?i)travel voucher	(?i)подорожн	туристичний ваучер
+(?i)\bappeals?\b|pourvoi	(?i)апеляційн\w+ скар[гз]	апеляція
+(?i)contract notice|avis de marché	(?i)оголошенн\w+ про тендер	оголошення про закупівлю
