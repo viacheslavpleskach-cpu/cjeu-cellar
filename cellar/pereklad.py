@@ -44,7 +44,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.6.1'
+VERSIIA = '1.6.2'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -1490,6 +1490,12 @@ def nazvy_zauvazhennia(o, u, vyniatky=None):
     return z
 
 
+# «… зі змінами, внесеними Регламентом № 1791/2006 слід тлумачити» — після номера змінювального акта зворот має закрити кома (1.6.2);
+# не помилка: далі назва самого акта («… від 27 липня 2006 року про …»), ще один акт («і Директивою …») чи дужка
+_ZMINY = re.compile(r'\bвнесени(?:ми|м) (?:(?! про )[^,;:()«»]|\([А-ЯІЇЄҐ, ]+\)){0,140}?(?:№ ?\d+(?:/\d+)*|\b\d{2,4}/\d+)(?:/[А-ЯІЇЄҐ]+)?'
+                    r'(?: від \d{1,2} [а-яіїєґ]+ \d{4} року)? (?!(?:про|щодо|і|й|та|або|чи|а|від|до|Ради|Комісії|Європейського)\b)[а-яіїєґ]')
+
+
 def zauvazhennia(o, u, term):
     """Зауваження до оформлення й термінів перекладу (числа й напрям висновку звіряє perevirka)."""
     z = []
@@ -1507,6 +1513,8 @@ def zauvazhennia(o, u, term):
         z.append('макрос')
     if bez_komy().search(u):
         z.append('кома після назви акта')
+    if _ZMINY.search(u):
+        z.append('кома після «внесеними …»')
     if re.search(r'[а-яіїєґ][a-z]|[a-z][а-яіїєґ]', u, re.I):
         z.append('мішані абетки')
     z += [f'термін «{m.group(0)}» — потрібно «{tak}»' for ro, ne, tak in term if ro.search(o) for m in [ne.search(u)] if m]
