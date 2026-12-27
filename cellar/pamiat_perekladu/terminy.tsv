@@ -186,3 +186,4 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)protected designation of origin	(?i)захищен\w+ найменуван	захищена назва місця походження
 (?i)intra-Community (?:suppl|acqui)	(?i)внутрішньосоюзн\w+ (?:постав|придб)	поставка (придбання) в межах Співтовариства
 (?i)burden of proving	(?i)тягар\w* доведення	тягар доказування
+(?i)family benefits	(?i)сімейн\w+ допомог	сімейні виплати
