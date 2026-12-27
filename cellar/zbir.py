@@ -52,6 +52,8 @@ PLAN_VERSIIA = 2        # версія плану запитів (plan): кол�
                         # старішої версії без англійського тексту пробуються знову, не чекаючи POVTORNO_DNIV
                         # (2 — запасний XHTML для документів fmx4 без xml, 15.12.2026)
 
+MAKS_POVTORIV = 8       # стільки разів щонайбільше запитувати групу рік × суд, поки є застарілі чи порожні записи
+
 _ostannii = [0.0]
 
 
@@ -172,6 +174,80 @@ def _zapys(r):
     return z
 
 
+POLIA_ZAPYSU = SPYSKY + ('ecli', 'data', 'nazva_en', 'nazva_fr')
+
+
+def novishyi(z1, z2):
+    """Повніший із двох записів того самого рішення. SPARQL CELLAR відповідає з кількох копій бази, і частина їх відстає:
+    той самий запит то дає повний запис, то старий — без назви, складу, ключових слів (27.12.2026: 62 рішення з 459 у групі
+    2024 CJ). Ознака — lastModificationDate: запис з новішою датою жодного разу не був порожнішим. За рівних дат — z1,
+    а посилання (tsytuie), які копії віддають неоднаково й за тієї самої дати, об'єднуються."""
+    if z2['zmineno'] > z1['zmineno']:
+        return dict(z2)
+    z1 = dict(z1)
+    if z2['zmineno'] == z1['zmineno']:
+        z1['tsytuie'] = sorted(set(z1['tsytuie']) | set(z2['tsytuie']))
+    return z1
+
+
+def zlyty_z_poperednim(z, p):
+    """Новий запис і запис попереднього переліку: беремо новіший за датою зміни; поле, порожнє в ньому, а в іншому
+    заповнене, не затираємо — переносимо й називаємо в pereneseno (індекс рахує такі рішення)."""
+    if not p:
+        return z
+    r = novishyi(z, p)
+    inshyi = p if r['zmineno'] == z['zmineno'] else z
+    r.pop('zbereheno', None)
+    r.pop('pereneseno', None)
+    pereneseno = [k for k in POLIA_ZAPYSU if not r.get(k) and inshyi.get(k)]
+    for k in pereneseno:
+        r[k] = inshyi[k]
+    if pereneseno:
+        r['pereneseno'] = pereneseno
+    for k in ('dovidnyk', 'predmet'):       # коди категорій оновлює dodaty_katehorii; до того — попередні
+        if p.get(k):
+            r[k] = p[k]
+    return r
+
+
+def sumnivni(zapysy, poperedni, sohodni=None):
+    """Рішення, відповідь про які схожа на відповідь копії, що відстає: дата зміни старіша, ніж у попередньому переліку,
+    або немає назви жодною мовою (для рішень, старших за 3 роки, — лише коли раніше назва була)."""
+    mezha = ((sohodni or dt.date.today()) - dt.timedelta(days=3 * 365)).isoformat()
+    r = []
+    for c, z in zapysy.items():
+        p = poperedni.get(c) or {}
+        bez_nazvy = not z['nazva_en'] and not z['nazva_fr']
+        if z['zmineno'] < p.get('zmineno', '') or (bez_nazvy and (z['data'] >= mezha or p.get('nazva_en') or p.get('nazva_fr'))):
+            r.append(c)
+    return r
+
+
+def hrupa(pref, n, poperedni):
+    """Записи групи рік × суд: рівно n рішень (COUNT) і, поки є сумнівні, повторні запити з відбором новішого запису."""
+    zap = {}
+    nevdach = 0
+    for sproba in range(1, MAKS_POVTORIV + 1):
+        rows = sparql(Q_META % {'prefix': pref, 'typy': VALUES_TYPY})
+        if len(rows) != n:
+            nevdach += 1
+            print(f'  {pref}: отримано {len(rows)} замість {n}, повтор', flush=True)
+            if nevdach >= 3 and not zap:
+                sys.exit(f'ПОМИЛКА: {pref} — кількість не збігається з COUNT ({len(rows)} ≠ {n}); перелік не збережено')
+            time.sleep(15)
+            continue
+        for r in rows:
+            z = _zapys(r)
+            zap[z['celex']] = novishyi(zap[z['celex']], z) if z['celex'] in zap else z
+        s = sumnivni(zap, poperedni)
+        if not s:
+            break
+        print(f'  {pref}: запит {sproba} — застарілих чи без назви {len(s)}', flush=True)
+        if sproba < MAKS_POVTORIV:
+            time.sleep(5)
+    return zap
+
+
 def cmd_perelik(a):
     rik_do = dt.date.today().year
     rik_z = a.z_roku or 1954
@@ -192,22 +268,18 @@ def cmd_perelik(a):
             n = k.get(sud, 0)
             if not n:
                 continue
-            for sproba in range(3):
-                rows = sparql(Q_META % {'prefix': f'6{rik}{sud}', 'typy': VALUES_TYPY})
-                if len(rows) == n:
-                    break
-                print(f'  {rik} {sud}: отримано {len(rows)} замість {n}, повтор', flush=True)
-                time.sleep(15)
-            else:
-                sys.exit(f'ПОМИЛКА: {rik} {sud} — кількість не збігається з COUNT ({len(rows)} ≠ {n}); перелік не збережено')
-            for r in rows:
-                zapysy[r['celex']] = _zapys(r)
+            for c, z in hrupa(f'6{rik}{sud}', n, poperedni).items():
+                zapysy[c] = zlyty_z_poperednim(z, poperedni.get(c))
             print(f'{rik} {sud}: {n}', flush=True)
     zbereheno = zberehty_znykli(zapysy, poperedni)
     if zbereheno:
         print(f'УВАГА: {sum(zbereheno.values())} рішень попереднього переліку цього разу не повернуто SPARQL '
               f'(групи: {", ".join(f"{k} — {v}" for k, v in sorted(zbereheno.items()))}); записи збережено з позначкою '
               '«zbereheno», індекс позначить перелік неповним', flush=True)
+    per = [z for z in zapysy.values() if z.get('pereneseno')]
+    if per:
+        print(f'УВАГА: у {len(per)} рішень CELLAR цього разу не віддав полів, заповнених раніше, — їх перенесено з '
+              'попереднього переліку (поле «pereneseno»)', flush=True)
     dodaty_katehorii(zapysy)
     os.makedirs(os.path.dirname(os.path.abspath(a.vyhid)), exist_ok=True)
     tmp = a.vyhid + '.tmp'
@@ -238,21 +310,30 @@ def zberehty_znykli(zapysy, poperedni):
 
 def dodaty_katehorii(zapysy):
     """Коди довідника практики й предметної галузі для всіх років переліку (≈150 легких запитів, кілька хвилин).
-    Помилка запиту не зупиняє перелік: у записах лишаються попередні коди (якщо були)."""
+    Помилка запиту не зупиняє перелік: у записах лишаються попередні коди (якщо були). Порожня відповідь теж не затирає
+    їх; рубрики без жодного коду — ознака копії бази, що відстає, тож групу запитуємо ще раз (до 3 запитів)."""
     chastyny = sorted({c[:7] for c in zapysy})
     pomylok = 0
     for pref in chastyny:
-        try:
-            rows = sparql(Q_KAT % {'prefix': pref, 'typy': VALUES_TYPY})
-        except Exception as e:  # noqa: BLE001
-            pomylok += 1
-            print(f'  категорії {pref}: {str(e)[:120]}', flush=True)
-            continue
-        for r in rows:
-            z = zapysy.get(r['celex'])
-            if z is not None:
-                z['dovidnyk'] = sorted(filter(None, r['dovidnyk'].split('|')))
-                z['predmet'] = sorted(filter(None, r['predmet'].split('|')))
+        for _ in range(3):
+            try:
+                rows = sparql(Q_KAT % {'prefix': pref, 'typy': VALUES_TYPY})
+            except Exception as e:  # noqa: BLE001
+                pomylok += 1
+                print(f'  категорії {pref}: {str(e)[:120]}', flush=True)
+                break
+            bez_kodiv = False
+            for r in rows:
+                z = zapysy.get(r['celex'])
+                if z is None:
+                    continue
+                for k in ('dovidnyk', 'predmet'):
+                    kody = sorted(filter(None, r[k].split('|')))
+                    if kody or k not in z:
+                        z[k] = kody
+                bez_kodiv = bez_kodiv or bool(z.get('rubryky') and not z['dovidnyk'])
+            if not bez_kodiv:
+                break
     print(f'категорії: {len(chastyny)} частин, помилок {pomylok}', flush=True)
 
 
@@ -642,7 +723,7 @@ def cmd_indeks(a):
                 print(f'  розбито {i}/{len(zavdannia)}', flush=True)
     stat = {'rishen': 0, 'za_sudom': {}, 'tekst_stan': {}, 'tekst_mova': {}, 'tekst_format': {}, 'punktiv': 0,
             'vytiahiv': 0, 'posylan': 0, 'nema_z_variantom': 0, 'haluzi': {}, 'znachennia_ua': {}, 'bez_haluzi': 0,
-            'rozbir': {}, 'zbereheno_z_poperednoho': 0}
+            'rozbir': {}, 'zbereheno_z_poperednoho': 0, 'pereneseno': 0, 'bez_nazvy_z_2020': 0}
     haluzi = chytaty_haluzi()
     meta.executemany('INSERT INTO haluzi VALUES (?,?,?,?,?,?)', [(h['kod'], h['nazva'], int(h['znachennia']), h['rozdily'],
                                                                  h['klaster'], h['prymitka']) for h in haluzi])
@@ -678,6 +759,8 @@ def cmd_indeks(a):
             rozbir, ','.join(map(str, r.get('propusky') or [])), z.get('zbereheno', '')))
         dodaty(stat['rozbir'], rozbir)
         stat['zbereheno_z_poperednoho'] += bool(z.get('zbereheno'))
+        stat['pereneseno'] += bool(z.get('pereneseno'))
+        stat['bez_nazvy_z_2020'] += not nazva and z['data'] >= '2020'
         meta.execute('INSERT INTO rishennia_fts VALUES (?,?,?,?,?)', (c, nazva, storony, kl, ' | '.join(z['rubryky'])))
         for na in z['tsytuie']:
             meta.execute('INSERT INTO posylannia VALUES (?,?)', (c, na))
@@ -717,11 +800,14 @@ def cmd_indeks(a):
         os.remove(p)
     shutil.copy(a.perelik, os.path.join(a.vyhid, 'perelik.jsonl.gz'))
     zbereheno = stat.pop('zbereheno_z_poperednoho')
+    metadani = {k: stat.pop(k) for k in ('pereneseno', 'bez_nazvy_z_2020')}
     m = {'dzherelo': DZHERELO, 'zminy': 'тексти розбито на пункти, пробіли нормалізовано; зміст не змінено',
          'skhema': SKHEMA, 'zibrano': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
          'ostannia_data_rishennia': max((z['data'] for z in perelik), default=''), **stat,
          # повнота переліку: рішення, яких SPARQL цього разу не повернув, збережено з попереднього переліку (№ 29)
-         'povnota': {'perelik': {'povne': not zbereheno, 'zbereheno_z_poperednoho': zbereheno}},
+         'povnota': {'perelik': {'povne': not zbereheno, 'zbereheno_z_poperednoho': zbereheno},
+                     # рішення з полями, перенесеними з попереднього переліку, бо CELLAR віддав їх порожніми, і без назви (27.12.2026)
+                     'metadani': metadani},
          # стан звірки з EUR-Lex; крок «Звірка з EUR-Lex» перезаписує його (cellar/eurlex.py zvirka)
          'zvirka_eurlex': {'stan': 'ne_perevireno', 'prychyna': 'звірку не запускали (немає секретів EUR-Lex чи збій кроку)'},
          'fajly': fajly}
