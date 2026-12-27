@@ -184,3 +184,5 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)burden of proof	(?i)тягар\w* доведення	тягар доказування
 (?i)mortgage (?:loan )?agreement|mortgage loan	(?i)іпотечн\w+ кредит\w*(?<!кредитор)	договір іпотечної позики
 (?i)protected designation of origin	(?i)захищен\w+ найменуван	захищена назва місця походження
+(?i)intra-Community (?:suppl|acqui)	(?i)внутрішньосоюзн\w+ (?:постав|придб)	поставка (придбання) в межах Співтовариства
+(?i)burden of proving	(?i)тягар\w* доведення	тягар доказування
