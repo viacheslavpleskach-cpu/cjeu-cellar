@@ -31,6 +31,12 @@
         тим самим N може бути кілька); решту одиниць частини, крім --krim, позначає вичитаними і показує, скільки лишилося
   python3 -I cellar/portsii.py lyshylosia --meta cellar-meta.sqlite
   python3 -I cellar/portsii.py komit 1 --vychytka --meta cellar-meta.sqlite --robota ../robota
+Зведення різнобою в усій пам'яті (з 1.4.0):
+  python3 -I cellar/portsii.py zvedennia pravyla.tsv --meta cellar-meta.sqlite [--tykho] [--zapysaty [--opys "Переклад: …"]]
+        правила — рядки «вираз оригіналу<TAB>вираз перекладу<TAB>заміна» (регулярні вирази; у заміні \\1 — група, {п} — буква «п» того
+        самого регістру, що й перша буква знайденого); без --zapysaty лише показує заміни; зміна, після якої з'являється нове
+        зауваження (числа, номери актів, напрям висновку, довжина), не вноситься; позначки вичитаного переходять на новий текст;
+        --opys — ще й перевірка, тести і локальний коміт. Видану, але не внесену частину вичитки після цього видати знову (--zanovo)
 Позначка (pamiat_perekladu/vychytano.txt) — хеш оригіналу разом із перекладом: зміниться те чи інше — одиниця знову невичитана.
 """
 import argparse
@@ -50,7 +56,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(KORIN, 'cellar'))
 import pereklad  # noqa: E402
 
-VERSIIA = '1.3.0'
+VERSIIA = '1.4.0'
 MEZHA = 28000
 AVTOR = "В'ячеслав Плескач"
 PAMIAT = 'cellar/pamiat_perekladu'
@@ -164,6 +170,11 @@ def vychytani(pam):
         return set()
     with open(f, encoding='ascii') as h:
         return {x.strip() for x in h if x.strip()}
+
+
+def zapysaty_vychytano(pam, v):
+    with open(_fajl_vychytano(pam), 'w', encoding='ascii') as h:
+        h.writelines(x + '\n' for x in sorted(v))
 
 
 def ua_odynytsi(pam, t, o):
@@ -370,8 +381,7 @@ def cmd_vychytano(a):
             inshi.append(i)
         else:
             v.add(khesh(x['t'], x['o'], u))
-    with open(_fajl_vychytano(pam), 'w', encoding='ascii') as h:
-        h.writelines(x + '\n' for x in sorted(v))
+    zapysaty_vychytano(pam, v)
     if os.path.exists(baza + '.vybirka'):
         with open(baza + '.vybirka', encoding='utf-8') as h:
             zapysaty_vybirku(pam, a.nomer, od, zmineni, h.read().strip() or HRUPY['reshta'])
@@ -384,6 +394,87 @@ def cmd_vychytano(a):
 def cmd_lyshylosia(a):
     pokazaty_zalyshok(pereklad.Pamiat(), a.meta, a.z)
     return 0
+
+
+def pravyla_zvedennia(fajl):
+    out = []
+    with open(fajl, encoding='utf-8') as f:
+        for i, r in enumerate(f, 1):
+            if not r.strip() or r[0] == '#':
+                continue
+            p = r.rstrip('\n').split('\t')
+            if len(p) != 3 or not p[0] or not p[1]:
+                raise SystemExit(f'рядок {i}: має бути «вираз оригіналу<TAB>вираз перекладу<TAB>заміна»')
+            try:
+                out.append((re.compile(p[0]), re.compile(p[1]), p[2]))
+            except re.error as e:
+                raise SystemExit(f'рядок {i}: помилка у виразі — {e}')
+    if not out:
+        raise SystemExit('правил немає')
+    return out
+
+
+def zvesty_tekst(o, u, pravyla, lik=None):
+    """Переклад u після всіх правил, чий вираз є в оригіналі o; lik[i] — у скількох записах спрацювало правило i."""
+    def zamina(m, tak):
+        velyka = m[0][:1].isupper()
+        return m.expand(re.sub(r'\{([^\W\d_])\}', lambda b: b[1].upper() if velyka else b[1].lower(), tak))
+    for i, (ro, ne, tak) in enumerate(pravyla):
+        if ro.search(o):
+            n = ne.sub(lambda m: zamina(m, tak), u)
+            if n != u:
+                u = n
+                if lik is not None:
+                    lik[i] += 1
+    return u
+
+
+def cmd_zvedennia(a):
+    pravyla, pam = pravyla_zvedennia(a.pravyla), pereklad.Pamiat()
+    if a.opys and not a.zapysaty:
+        raise SystemExit('--opys — лише разом із --zapysaty')
+    if a.opys:                        # щоб у коміт зведення не потрапили чужі незакомічені зміни; рядок у terminy.tsv — його частина
+        inshi = [x for x in git('status', '--porcelain', '--', PAMIAT).splitlines() if not x.endswith('/terminy.tsv')]
+        if inshi:
+            raise SystemExit('у пам’яті перекладу вже є незакомічені зміни — спершу закомітити або прибрати їх: ' + '; '.join(inshi))
+    lik, zminy, vidmova = [0] * len(pravyla), [], 0
+    for t, d in (('w', pam.slova), ('r', pam.punkty)):
+        for o, u in d.items():
+            n = zvesty_tekst(o, u, pravyla, lik)
+            if n == u:
+                continue
+            z = [x for x in pereklad.perevirka(o, n, t) if x not in pereklad.perevirka(o, u, t)]
+            if z:
+                vidmova += 1
+                print(f"НЕ ЗМІНЕНО [{'; '.join(z)}]: {o[:110]}")
+                continue
+            zminy.append((t, o, n))
+            if not a.tykho:
+                i = next((i for i, (x, y) in enumerate(zip(u, n)) if x != y), min(len(u), len(n)))
+                print(f'{t}| …{u[max(0, i - 45):i + 70]}…\n → …{n[max(0, i - 45):i + 70]}…')
+    for i, n in enumerate(lik):
+        print(f"правило {i + 1}: {n}{' — нічого не знайдено' if not n else ''}  {pravyla[i][1].pattern[:70]} → {pravyla[i][2][:60]}")
+    if not a.zapysaty:
+        print(f'записів змінилося б: {len(zminy)}, відхилено: {vidmova}; нічого не записано (--zapysaty)')
+        return 1 if vidmova else 0
+    v, stari = vychytani(pam), [ua_odynytsi(pam, t, o) for t, o, _ in zminy]      # позначка — за перекладом, як його бачить вичитка
+    for t, o, n in zminy:
+        (pam.slova if t == 'w' else pam.punkty)[o] = n
+    pereneseno = 0
+    for (t, o, _), u in zip(zminy, stari):
+        if khesh(t, o, u) in v:
+            v.discard(khesh(t, o, u))
+            v.add(khesh(t, o, ua_odynytsi(pam, t, o)))
+            pereneseno += 1
+    pereklad.zapysaty(pam)
+    if pereneseno:
+        zapysaty_vychytano(pam, v)
+    print(f'змінено записів: {len(zminy)}, відхилено: {vidmova}, позначок вичитаного перенесено: {pereneseno}')
+    if a.opys:
+        pered_komitom(a.meta)
+        zakomityty(a.opys)
+        return 1 if vidmova else 0
+    return 1 if pereklad.cmd_perevirka(argparse.Namespace(riznobii=False, meta=a.meta)) or vidmova else 0
 
 
 def git(*k):
@@ -466,6 +557,12 @@ def main():
             x.add_argument('--typ', choices=['r', 'w'], help='лише пункти резолютивних частин (r) чи лише фрагменти ключових слів (w)')
         if k == 'vychytano':
             x.add_argument('--krim', default='', help='номери, які не позначати вичитаними')
+    x = sp.add_parser('zvedennia')
+    x.add_argument('pravyla', help='файл правил (поза репозиторієм)')
+    x.add_argument('--meta', required=True)
+    x.add_argument('--zapysaty', action='store_true')
+    x.add_argument('--tykho', action='store_true', help='не показувати кожної заміни')
+    x.add_argument('--opys', help='опис локального коміту (лише з --zapysaty)')
     a = ap.parse_args()
     sys.exit(globals()[f'cmd_{a.k}'](a))
 

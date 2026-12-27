@@ -76,7 +76,7 @@ class PovnyiShliakh(unittest.TestCase):
         return subprocess.run(['git', '-C', self.repo, *k], capture_output=True, text=True, check=True).stdout.strip()
 
     def kom(self, *k):
-        k += (('--robota', self.rob) if k[0] != 'lyshylosia' else ()) + (('--meta', self.meta) if k[0] not in ('zvesty', 'zvirka') else ())
+        k += (('--robota', self.rob) if k[0] not in ('lyshylosia', 'zvedennia') else ()) + (('--meta', self.meta) if k[0] not in ('zvesty', 'zvirka') else ())
         return subprocess.run([sys.executable, '-B', '-I', os.path.join(self.repo, 'cellar', 'portsii.py'), *k], capture_output=True, text=True)
 
     def pyshy(self, f, t):
@@ -199,6 +199,59 @@ class PovnyiShliakh(unittest.TestCase):
         r = self.kom('vychytano', '1')
         self.assertIn('без позначки: 1', r.stdout)
         self.assertEqual(r.returncode, 1)
+
+    def test_zvedennia(self):
+        pam = os.path.join(self.repo, 'cellar', 'pamiat_perekladu')
+        def chytaty(f):
+            with open(os.path.join(pam, f), encoding='utf-8') as h:
+                return h.read()
+        with open(os.path.join(pam, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
+            f.write('Milk\tМолоко\nRule of law\tПанування права\n')
+        with open(os.path.join(pam, 'punkty.jsonl'), 'w', encoding='utf-8') as f:     # вичитка бачить «Azot», а в пам'яті — ‘Azot’
+            f.write('{"o": "Article 2 TEU applies to ‘Azot’.", "u": "Панування ‘Azot’ у статті 2 ДЄС."}\n')
+        c = sqlite3.connect(self.meta)
+        c.execute('UPDATE rishennia SET rezoliutyvna = ? WHERE celex = ?', (VSTUP + 'Article 2 TEU applies to ‘Azot’.', '62020CJ0001'))
+        c.commit()
+        c.close()
+        self.kom('vychytka', '1')
+        self.kom('vychytano', '1')
+        self.git('add', '.')
+        self.git('commit', '-q', '-m', 'vychytano')
+        os.makedirs(self.rob, exist_ok=True)
+        z = os.path.join(self.rob, 'z.tsv')
+        self.pyshy('z.tsv', '# коментар\nRule|Article\t(?i)\\bпанування( |$)\t{в}ерховенство\\1\nMilk\tКефір\tМолоко\n')
+        bulo = chytaty('slovnyk.tsv')
+        r = self.kom('zvedennia', z)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('записів змінилося б: 2', r.stdout)
+        self.assertIn('правило 2: 0 — нічого не знайдено', r.stdout)
+        self.assertEqual(chytaty('slovnyk.tsv'), bulo)                       # без --zapysaty нічого не змінено
+        self.assertIn('лише разом', self.kom('zvedennia', z, '--opys', 'x').stderr)
+        r = self.kom('zvedennia', z, '--zapysaty', '--opys', 'Переклад: верховенство')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('позначок вичитаного перенесено: 2', r.stdout)
+        self.assertIn('Rule of law\tВерховенство права', chytaty('slovnyk.tsv'))
+        self.assertIn('значення 1 і 3: лишилося 0 з 2 одиниць', self.kom('lyshylosia').stdout)
+        self.assertEqual(self.git('log', '-1', '--format=%an|%s'), s.AVTOR + '|Переклад: верховенство')
+        self.assertEqual(self.git('status', '--porcelain', '--', 'cellar'), '')
+
+    def test_zvedennia_vidmova(self):
+        """Заміна, що змінює число чи напрям висновку, не вноситься; хибний рядок правил і чужі зміни зупиняють команду."""
+        pam = os.path.join(self.repo, 'cellar', 'pamiat_perekladu', 'punkty.jsonl')
+        with open(pam, 'w', encoding='utf-8') as f:
+            f.write('{"o": "Article 2 TEU applies.", "u": "Стаття 2 ДЄС застосовується."}\n')
+        os.makedirs(self.rob, exist_ok=True)
+        z = os.path.join(self.rob, 'z.tsv')
+        self.pyshy('z.tsv', 'TEU\tСтаття 2\tСтаття 3\n')
+        self.assertIn('незакомічені зміни', self.kom('zvedennia', z, '--zapysaty', '--opys', 'x').stderr)
+        r = self.kom('zvedennia', z, '--zapysaty')
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('НЕ ЗМІНЕНО [числа', r.stdout)
+        with open(pam, encoding='utf-8') as f:
+            self.assertIn('Стаття 2 ДЄС', f.read())
+        for pohano in ('TEU\tа\n', 'TEU\t(\tб\n', '\n'):
+            self.pyshy('z.tsv', pohano)
+            self.assertNotEqual(self.kom('zvedennia', z).returncode, 0, pohano)
 
     def test_avtor(self):
         self.kom('pidhotuvaty', '78', '--rishen', '1')

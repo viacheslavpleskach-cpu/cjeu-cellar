@@ -44,7 +44,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.6.2'
+VERSIIA = '1.7.0'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -1530,6 +1530,65 @@ def riznobii(pary):
     return {k: sorted(v) for k, v in d.items() if len(v) > 1}
 
 
+# ---------- одна назва акта — один переклад (1.7.0) ----------
+_AKT_NAZVA_EN = re.compile(r'(?<![\d/])(\d+/\d+)(?:/[A-Z]+)? of (\d{1,2}) (' + '|'.join(_EN) + r') (\d{4}),? (?=(?:on|concerning|regarding|relating|dealing|[a-z]+ing)\b)')
+_AKT_NAZVA_UA = re.compile(r'(?<![\d/])(\d+/\d+)(?:/[А-ЯІЇЄҐ]+)? від (\d{1,2}) (' + '|'.join(_MIS) + r') (\d{4}) року,? (?=[а-яіїєґ])')
+_KIN_NAZVY_EN = re.compile(r",? (?:must|shall|cannot|does|do|has|have|should|read|taken|is|are|was|were|as (?:last |subsequently )?(?:amended|corrected|rectified|adapted|implemented|"
+                           r"interpreted|applied|supplemented|extended|modified|regards the)|in (?:conjunction|combination|particular|the (?:light|version)|its|so far)|together|by which|"
+                           r"to which|which|where|if|before)\b|[;:]| \((?!(?:EU|EC|EEC|CFSP|Euratom)\b)|\.(?= |$)|$")
+_KIN_NAZVY_UA = re.compile(r",? (?:слід|зокрема|[ув] (?:їх )?(?:поєднанн|світл|редакц|частин|версі|аспект)|із? змін|зі змін|не (?:застосов|перешкодж|допуска|викон)|з урахув)|"
+                           r"[;:]| \((?!(?:ЄС|ЄЕС|СЗБП|Євратом)\b)|\.(?= |$)|$")
+_PISLIA_NAZVY = re.compile(r"(?:і|та|й|або|чи|а також|якщо|за умови|що|як\w+|є|[А-ЯІЇЄҐ])\b|«")      # назва могла скінчитися, далі — інший зміст
+_SLOVO_NAZVY = re.compile(r"\w+(?:['\u2019/.\u2011-]\w+)*")
+_TOTOZHNI = {'та': 'і', 'й': 'і', 'із': 'з', 'зі': 'з', 'в': 'у'}
+
+
+def akty_vyniatky(teka=TEKA):
+    f = os.path.join(teka, 'akty.txt')
+    if not os.path.exists(f):
+        return set()
+    with open(f, encoding='utf-8') as h:
+        return {x.strip() for x in h if x.strip() and x[0] != '#'}
+
+
+def nazvy_aktiv(pary, vyniatky=None):
+    """[(номер акта, один переклад назви, інший)…] — той самий акт (номер і дата) з тією самою назвою в оригіналі названо по-різному.
+
+    Порівнюються слова (без розділових знаків; «і / та / й», «з / із / зі», «у / в» — те саме) до першої розбіжності. Різні продовження
+    речення після назви розбіжністю не вважаються, тож відмінність у самому кінці назви може лишитися непоміченою. Французькі назви не порівнюються.
+    """
+    hrupy, vyniatky = {}, akty_vyniatky() if vyniatky is None else vyniatky
+    for o, u in pary:
+        en = {}
+        for m in _AKT_NAZVA_EN.finditer(o):
+            t = o[m.end():]
+            en.setdefault((m[1], int(m[2]), _EN.index(m[3]), m[4]), t[:_KIN_NAZVY_EN.search(t).start()])
+        for m in _AKT_NAZVA_UA.finditer(u) if en else ():
+            k = (m[1], int(m[2]), _MIS.index(m[3]), m[4])
+            if k in en and m[1] not in vyniatky:
+                t = u[m.end():]
+                hrupy.setdefault(k, {}).setdefault(t[:_KIN_NAZVY_UA.search(t).start()], _SLOVO_NAZVY.findall(en.pop(k).lower()))
+    out = []
+    for k, nazvy in hrupy.items():
+        vydy = []
+        for u, e in nazvy.items():
+            s = [(_TOTOZHNI.get(m[0].lower(), m[0].lower()).replace('\u2019', "'"), m.start()) for m in _SLOVO_NAZVY.finditer(u)]
+            for s2, u2, e2 in vydy:
+                ne = next((i for i, (a, b) in enumerate(zip(e, e2)) if a != b), min(len(e), len(e2)))     # спільний початок назв в оригіналі
+                n = next((i for i, (a, b) in enumerate(zip(s, s2)) if a[0] != b[0]), None)
+                if ne < 3 or n is None or (ne < min(len(e), len(e2)) and n >= 0.48 * ne):
+                    continue
+                dali = u[s[n][1]:], u2[s2[n][1]:]
+                mizh = (u[s[n - 1][1]:s[n][1]] + u2[s2[n - 1][1]:s2[n][1]]) if n else ''
+                if n >= 0.4 * ne and (',' in mizh or any(_PISLIA_NAZVY.match(x) for x in dali)):
+                    continue
+                out.append((k[0], u2, u))
+                break
+            else:
+                vydy.append((s, u, e))
+    return out
+
+
 def ustanovy_pravyl():
     """[(назва в оригіналі, українська назва)…] зі словника сторін — також у родовому відмінку."""
     return [(k, v) for k, z in STORONY.items() for v in z[:2]]
@@ -1589,6 +1648,11 @@ def cmd_perevirka(a):
         if z:
             n += 1
             print(f"[{'; '.join(z)}] {o[:90]} → {u[:140]}")
+    for k, a1, a2 in nazvy_aktiv(pary + pravyla):
+        n += 1
+        i = next((i for i, (x, y) in enumerate(zip(a1, a2)) if x != y), min(len(a1), len(a2)))
+        print(f'[назва акта {k} — різні переклади: звести (portsii.py zvedennia) або прийняти (pereklad.py akty --pryiniaty {k})] '
+              f'…{a1[max(0, i - 40):i + 60]}… / …{a2[max(0, i - 40):i + 60]}…')
     nevid = nevidomi_slova([u for _, u in pary + pravyla], pravopys_vyniatky())
     for x, t in (nevid or {}).items():
         n += 1
@@ -1623,6 +1687,14 @@ def cmd_latynka(a):
     print(f'винятків латинки: {len(v)}')
 
 
+def cmd_akty(a):
+    """Прийняти перевірені очима номери актів, назву яких правильно перекладено по-різному, до винятків akty.txt."""
+    v = akty_vyniatky() | {x.strip() for x in a.pryiniaty.split(',') if x.strip()}
+    with open(os.path.join(TEKA, 'akty.txt'), 'w', encoding='utf-8') as h:
+        h.write('# номери актів, назву яких правильно перекладено по-різному, — перевірено очима\n' + ''.join(x + '\n' for x in sorted(v)))
+    print(f'винятків назв актів: {len(v)}')
+
+
 def zapysaty(p):
     os.makedirs(p.teka, exist_ok=True)
     with open(os.path.join(p.teka, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
@@ -1655,6 +1727,8 @@ def main():
     x.add_argument('--meta', help='cellar-meta.sqlite — перевірити й усе, що перекладають правила')
     x = sp.add_parser('latynka')
     x.add_argument('--pryiniaty', required=True, help='правильні латинські вислови, яких немає в оригіналі, через |')
+    x = sp.add_parser('akty')
+    x.add_argument('--pryiniaty', required=True, help='номери актів через кому, напр. 2003/88')
     x = sp.add_parser('pravopys')
     x.add_argument('--pryiniaty', required=True, help='правильні слова, яких немає в словнику, через кому')
     a = ap.parse_args()

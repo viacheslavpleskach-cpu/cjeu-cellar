@@ -222,6 +222,36 @@ class Pereklad(unittest.TestCase):
         self.assertEqual(pohani, [])
 
 
+class NazvyAktiv(unittest.TestCase):
+    """Той самий акт (номер і дата) з тією самою назвою в оригіналі має одну українську назву (1.7.0)."""
+    EN = 'Article {} of Council Directive 98/59/EC of 20 July 1998 on the approximation of the laws of the Member States relating to collective redundancies{}'
+    UA = 'Статтю {} Директиви Ради 98/59/ЄС від 20 липня 1998 року про {} законодавства держав-членів щодо колективних звільнень{}'
+
+    def para(self, st, slovo, en=' must be interpreted as meaning that it applies.', ua=' слід тлумачити так, що вона застосовується.'):
+        return self.EN.format(st, en), self.UA.format(st, slovo, ua)
+
+    def test_riznytsia(self):
+        a, b = self.para(1, 'зближення'), self.para(2, 'наближення')
+        self.assertEqual([x[0] for x in p.nazvy_aktiv([a, b], set())], ['98/59'])
+        self.assertEqual(p.nazvy_aktiv([a, b], {'98/59'}), [])                   # прийнятий виняток
+        self.assertEqual(p.nazvy_aktiv([a, self.para(2, 'зближення')], set()), [])
+
+    def test_inshe_prodovzhennia(self):
+        """Різні слова після назви й різні назви в оригіналі — не різнобій."""
+        a = self.para(1, 'зближення')
+        for en, ua in ((', as amended, must be read', ' зі змінами, слід тлумачити'), (', read in conjunction with Article 47', ' у поєднанні зі статтею 47'),
+                       (' and Article 5 of that directive', ' і стаття 5 цієї директиви'), (';', ';')):
+            self.assertEqual(p.nazvy_aktiv([a, self.para(2, 'зближення', en, ua)], set()), [], en)
+        o, u = self.para(2, 'наближення')
+        self.assertEqual(p.nazvy_aktiv([a, (o.replace('20 July', '21 July'), u.replace('20 липня', '21 липня'))], set()), [])       # інший акт
+        i_ta = 'Regulation (EC) No 1/2020 of 1 May 2020 on support for farmers and on food', 'Регламент (ЄС) № 1/2020 від 1 травня 2020 року про підтримку фермерів {} про харчі'
+        self.assertEqual(p.nazvy_aktiv([(i_ta[0], i_ta[1].format('і')), (i_ta[0] + '.', i_ta[1].format('та') + '.')], set()), [])
+
+    def test_pamiat_repozytoriiu(self):
+        pam = p.Pamiat()
+        self.assertEqual(p.nazvy_aktiv(list(pam.slova.items()) + list(pam.punkty.items())), [])
+
+
 class NazvyZIe(unittest.TestCase):
     """Назви справ і компаній: «et» у французькій назві, установи з «and», об'єднані справи, лапки (1.4.5)."""
 
