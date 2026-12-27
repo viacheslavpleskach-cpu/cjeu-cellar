@@ -122,6 +122,21 @@ def _storony():
         'European External Action Service (EEAS)', 'EEAS', "Service européen pour l'action extérieure", "Service européen pour l'action extérieure (SEAE)", 'SEAE')
     dod('Європейська прокуратура', 'Європейської прокуратури', "European Public Prosecutor's Office", 'Parquet européen')
     dod('Європейська рада', 'Європейської ради', 'European Council', 'Conseil européen')
+    dod('Комітет регіонів', 'Комітету регіонів', 'Committee of the Regions', 'Comittee of the Regions', 'Committee of the Regions of the European Union', 'Comité des régions')
+    dod('Орган із питань європейських політичних партій і європейських політичних фондів', 'Органу з питань європейських політичних партій і європейських політичних фондів',
+        'Authority for European Political Parties and European Political Foundations', 'Autorité pour les partis politiques européens et les fondations politiques européennes')
+    dod('Центр перекладів для органів Європейського Союзу (CdT)', 'Центру перекладів для органів Європейського Союзу (CdT)', 'Translation Centre for the Bodies of the European Union',
+        'Translation Centre for the Bodies of the European Union (CdT)', "Centre de traduction des organes de l'Union européenne", "Centre de traduction des organes de l'Union européenne (CdT)")
+    dod('Місія Європейського Союзу з надання допомоги в інтегрованому управлінні кордонами в Лівії (EUBAM Libya)', 'Місії Європейського Союзу з надання допомоги в інтегрованому управлінні кордонами в Лівії (EUBAM Libya)',
+        "Mission d'assistance de l'Union européenne pour une gestion intégrée des frontières en Libye (EUBAM Libya)", 'European Union Integrated Border Management Assistance Mission in Libya (EUBAM Libya)')
+    dod('Спеціальний представник Європейського Союзу в Боснії і Герцеговині', 'Спеціального представника Європейського Союзу в Боснії і Герцеговині',
+        "Représentant spécial de l'Union européenne en Bosnie-Herzégovine", 'European Union Special Representative in Bosnia and Herzegovina')
+    dod('Європейське спільне підприємство з реалізації проєкту ITER та розвитку термоядерної енергетики (Fusion for Energy)', 'Європейського спільного підприємства з реалізації проєкту ITER та розвитку термоядерної енергетики (Fusion for Energy)',
+        'European Joint Undertaking for ITER and the Development of Fusion Energy')
+    dod('Європейський Союз в особі Європейської Комісії', 'Європейського Союзу в особі Європейської Комісії', 'European Union, represented by the European Commission',
+        "Union européenne, représentée par la Commission européenne")
+    dod('Сирійська Арабська Республіка', 'Сирійської Арабської Республіки', 'Syrian Arab Republic', 'République arabe syrienne')
+    dod('Королівство Камбоджа', 'Королівства Камбоджа', 'Kingdom of Cambodia', 'Royaume du Cambodge')
     dod('Європейський комітет регіонів', 'Європейського комітету регіонів', 'European Committee of the Regions', 'Comité européen des régions')
     dod('Європейський економічний і соціальний комітет', 'Європейського економічного і соціального комітету', 'European Economic and Social Committee',
         'Comité économique et social européen', 'Comité économique et social européen (CESE)', 'European Economic and Social Committee (EESC)', 'CESE', 'EESC')
@@ -158,7 +173,7 @@ def _storony():
              ('European Union Aviation Safety Agency', 'European Union Aviation Safety Agency (EASA)', 'EASA',
               "Agence de l'Union européenne pour la sécurité aérienne", "Agence de l'Union européenne pour la sécurité aérienne (AESA)")),
             ('Агентство Європейського Союзу зі співпраці правоохоронних органів (Європол)', 'Агентства Європейського Союзу зі співпраці правоохоронних органів (Європолу)',
-             ('European Union Agency for Law Enforcement Cooperation', 'European Union Agency for Law Enforcement Cooperation (Europol)', 'Europol')),
+             ('European Union Agency for Law Enforcement Cooperation', 'European Union Agency for Law Enforcement Cooperation (Europol)', 'Europol', "Agence de l'Union européenne pour la coopération des services répressifs", "Agence de l'Union européenne pour la coopération des services répressifs (Europol)")),
             ('Європейський орган з безпечності харчових продуктів (EFSA)', 'Європейського органу з безпечності харчових продуктів (EFSA)',
              ('European Food Safety Authority', 'European Food Safety Authority (EFSA)', 'EFSA', 'Autorité européenne de sécurité des aliments', 'Autorité européenne de sécurité des aliments (EFSA)')),
             ('Європейський банківський орган (EBA)', 'Європейського банківського органу (EBA)',
@@ -168,7 +183,7 @@ def _storony():
             ('Виконавче агентство Європейської дослідницької ради (ERCEA)', 'Виконавчого агентства Європейської дослідницької ради (ERCEA)',
              ('European Research Council Executive Agency', 'European Research Council Executive Agency (ERCEA)', 'ERCEA', 'Agence exécutive du Conseil européen de la recherche', 'Agence exécutive du Conseil européen de la recherche (ERCEA)')),
             ('Європейське виконавче агентство з досліджень (REA)', 'Європейського виконавчого агентства з досліджень (REA)',
-             ('European Research Executive Agency', 'European Research Executive Agency (REA)', 'REA', 'Agence exécutive européenne pour la recherche', 'Agence exécutive européenne pour la recherche (REA)')),
+             ('European Research Executive Agency', 'Research Executive Agency', 'European Research Executive Agency (REA)', 'REA', 'Agence exécutive européenne pour la recherche', 'Agence exécutive européenne pour la recherche (REA)')),
             ('Агентство Європейського Союзу з оперативного управління великомасштабними ІТ-системами у просторі свободи, безпеки і правосуддя (eu-LISA)', 'Агентства Європейського Союзу з оперативного управління великомасштабними ІТ-системами у просторі свободи, безпеки і правосуддя (eu-LISA)',
              ('European Union Agency for the Operational Management of Large-Scale IT Systems in the Area of Freedom, Security and Justice', 'European Union Agency for the Operational Management of Large-Scale IT Systems in the Area of Freedom, Security and Justice (eu-LISA)', 'eu-LISA')),
             ('Європейський центр профілактики та контролю захворювань (ECDC)', 'Європейського центру профілактики та контролю захворювань (ECDC)',
@@ -563,10 +578,10 @@ def _shablon(t):
     if m:
         return 'У решті ' + {'action': 'позов', 'appeal': 'апеляцію', 'request': 'вимогу', 'application': 'заяву'}[m.group(1)] + ' відхилити'
     m = re.match(r'(?:The|Declares that the) requests? for a preliminary ruling (?:from|made by|submitted by) (?:the )?(.+?),? (?:made )?by (?:decision|order) of ' + DATA + r',? is inadmissible$', s)
-    if m and ' and ' not in m.group(1) and not re.search(r'\([^)]*\([^)]*$', m.group(1)):
+    if m and not re.search(r' and |\bdesignated\b|, Czech Republic\)|[a-z] (?:in|for|of) [a-z]', m.group(1)) and not re.search(r'\([^)]*\([^)]*$', m.group(1)):
         q = re.match(r'(.+?) \(([^()]+), ([^(),]+)\)$', m.group(1))
         if not q:
-            return f"Преюдиційне звернення {m.group(1)}, подане рішенням від {data_ua(*m.group(2, 3, 4))}, є неприйнятним"
+            return f"Преюдиційний запит {m.group(1)}, поданий рішенням від {data_ua(*m.group(2, 3, 4))}, є неприйнятним"
     return None
 
 # ---------- судові витрати з частками, застереженнями і назвами установ (коли правила вище не спрацювали) ----------
@@ -994,7 +1009,31 @@ def _bik(x, v, en=False):
     return out + inshi
 
 
+# «and» усередині однієї назви і «v» — прийменник чи скорочення «v. o. s.» — не ділять сторін (1.5.1)
+_NEDILYMI = re.compile(r"(?<=Her Majesty's Revenue) and (?=Customs)|(?<=His Majesty's Revenue) and (?=Customs)|(?<=Minister for Justice) and (?=Equality)|(?<=Agriculture Food) and (?=the Marine)|"
+                       r"(?<=for Foreign) and (?=Commonwealth)|(?<=for Refugees) and (?=Stateless)|(?<=Commerce for Import) and (?=Export of)|(?<=Export of Machinery) and (?=Electronic Products)|"
+                       r"(?<=Alliance of Conservatives) and (?=Reformists)|(?<=Bank for Development) and (?=Foreign Economic)|(?<=Security Services) and (?=Occupational Safety)|(?<=European Lotto) and (?=Betting Ltd)")
+_V_SEREDYNI = re.compile(r' v (?=(?:stečaju|Praze|rastezh|grad )|Ministerstvo na transporta \(RUO\))|(?<= Sofia) v (?=Glavna direktsia)|(?<=/MRR/) v (?=TD\b)|(?<=Inspektor) v (?=Inspektorata)')
+
+
+def _zakhystyty(n):
+    n = re.sub(r"\b(H(?:er|is) Majesty)\u2019s", r"\1's", n)
+    n = _V_SEREDYNI.sub(' v\x04', _NEDILYMI.sub(' and\x04', n))
+    return re.sub(r'\bv\. ?o\. ?s\.', lambda m: m.group(0).replace(' ', '\x04'), n)
+
+
+def _rozkryty(t):
+    """Повернути захищені пробіли; «formerly», «anciennement», «en liquidation» — українською."""
+    t = t.replace('\x04', ' ')
+    t = re.sub(r', initially ', ', спочатку ', re.sub(r', (?:formerly|anciennement) ', ', раніше ', t))
+    return re.sub(r',? (?:en|in) liquidation\b', ' у стані ліквідації', t)
+
+
 def nazva_ua(n, nazvy=None):
+    return _rozkryty(_nazva(n, nazvy))
+
+
+def _nazva(n, nazvy=None):
     n = bez_krapky(norm(n))
     if nazvy and n in nazvy:
         return nazvy[n]
@@ -1008,6 +1047,7 @@ def nazva_ua(n, nazvy=None):
         m = re.match(rx, n)
         if m and not re.search(r' (?:v|contre) ', n[m.end():]):
             return lapky(ua + _bik(n[m.end():], 1))
+    n = _zakhystyty(n)
     ch = re.split(r' (?:v|v\.|contre) ', n)
     en = not re.search(r' contre ', n)       # в англійській назві сторони ділить «and», а «et» — частина французької назви
     if len(ch) == 2:
@@ -1080,6 +1120,7 @@ class Pamiat:
 
     def punkt_ua(self, p):
         u = sumy(self.punkty.get(p) or shablon(p))
+        u = u and re.sub(r', (?:formerly|anciennement) ([^,]+?) (?=нес(?:е|уть)\b)', r', раніше \1, ', u)       # (1.5.1)
         if u and '\u00ab' not in u:
             u = re.sub('\u201c([^\u201c\u201d\u00ab\u00bb]+)\u201d(?!\\w)', '\u00ab\\1\u00bb', u)       # “VEB.RF” → «VEB.RF»; усередині «…» лапки “…” лишаються (1.5.1)
         return u and re.sub(r"\u2018([^\u2018\u2019'\u00bb]+)['\u2019](?!\w)", '\u00ab\\1\u00bb', u)       # лапки в назвах компаній: ‘Azot’ → «Azot»

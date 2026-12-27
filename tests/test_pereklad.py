@@ -218,6 +218,17 @@ class NazvyZIe(unittest.TestCase):
         self.assertEqual(q.punkt_ua('Orders Alfa “Beta” SA to pay the costs.'), 'Alfa «Beta» SA несе судові витрати.')
         self.assertEqual(q.punkt_ua('Orders the Mr Jan Novak to pay the costs.'), 'Пан Jan Novak несе судові витрати.')
 
+    def test_nazvy_and_i_v_useredyni(self):
+        """«and» і «v» усередині однієї назви не ділять сторін; «formerly», «en liquidation» — українською (1.5.1)."""
+        for n, u in (("OE v Minister for Justice and Equality.", 'OE проти Minister for Justice and Equality'),
+                     ("VI v Commissioners for Her Majesty\u2019s Revenue and Customs.", "VI проти Commissioners for Her Majesty's Revenue and Customs"),
+                     ('Kopřiva - Horák v. o. s. v European Commission.', 'Kopřiva - Horák v. o. s. проти Європейської Комісії'),
+                     ('Google LLC, formerly Google Inc. and Alphabet, Inc. v European Commission.', 'Google LLC, раніше Google Inc. та Alphabet, Inc. проти Європейської Комісії'),
+                     ('ABLV Bank AS, en liquidation v Single Resolution Board.', 'ABLV Bank AS у стані ліквідації проти Єдиної ради з урегулювання (SRB)'),
+                     ('CE v Comittee of the Regions.', 'CE проти Комітету регіонів'),
+                     ('A v B and C v D.', 'A проти B та C проти D.')):
+            self.assertEqual(p.nazva_ua(n), u)
+
 
 class PerevirkaZPravylamy(unittest.TestCase):
     """Запис сум, терміни в назвах установ зі словника сторін, правопис (1.5.0)."""
