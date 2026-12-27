@@ -84,6 +84,7 @@ class Pereklad(unittest.TestCase):
         a = 'On those grounds, the Court (Eighth Chamber) hereby rules: '
         self.assertEqual(p.punkty(a + 'Clauses 1.1, 1.2, 2.1 and 3.1(b) of the Framework Agreement preclude it.')[1],
                          [(0, 'Clauses 1.1, 1.2, 2.1 and 3.1(b) of the Framework Agreement preclude it.')])
+        self.assertEqual([n for n, _ in p.punkty('1) La décision (lots nos 1 et 2) à un autre soumissionnaire est annulée. 2) Le recours est rejeté pour le surplus.')[1]], [1, 2])       # 1.8.1
         self.assertEqual([n for n, _ in p.punkty(a + '1. Declares that the (Amendment No. 2) Act infringes it; 2. Orders Malta to pay the costs.')[1]], [1, 2])
         self.assertEqual(p.punkty(a + '1. Dismisses the action; 2. Orders Malta to pay the costs.')[1][1], (2, 'Orders Malta to pay the costs.'))
 
