@@ -11,7 +11,7 @@ Court of Justice of the European Union	Суд\w* справедливості Є
 (?i)unfair terms?\b	(?i)нечесн\w+ умов	несправедливі умови
 (?i)legitimate expectations|confiance légitime	(?i)\bзаконн\w+ очікуван	легітимні очікування
 (?i)good administration|sound administration(?! of justice)	(?i)належн\w+ (?:управління\b|урядуванн|адмініструванн)	належне врядування
-(?i)undertakings? in difficulty	(?i)скрутн\w+ становищ	підприємство, що має труднощі
+(?i)(?:undertaking|firm)s? in difficulty	(?i)скрутн\w+ становищ	підприємство, що має труднощі
 (?i)sincere cooperation	(?i)\bщир\w+ співпрац	лояльна співпраця
 (?i)economic activit	(?i)\bгосподарськ\w+ діяльн	економічна діяльність
 OLAF|Anti-Fraud	(?i)європейськ\w+ (?:офіс|управлінн|бюро боротьби)	Європейське бюро з боротьби з шахрайством (OLAF)
