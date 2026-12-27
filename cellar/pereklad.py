@@ -1155,6 +1155,17 @@ def komy(t, mk):
     return t
 
 
+def bez_komy():
+    """Вираз: назва акта з незакритим зворотом, після якої бракує коми («… які незаконно перебувають на території слід тлумачити»; 1.4.5)."""
+    if not _BEZ_KOMY:
+        n = sorted((u for k, _, u in makrosy() if k in VIDKRYTI), key=len, reverse=True)
+        _BEZ_KOMY.append(re.compile('(' + '|'.join(map(re.escape, n)) + r')(?= (?:і )?(?:слід тлумачити|[ув] поєднанні|[ув] світлі)\b)'))
+    return _BEZ_KOMY[0]
+
+
+_BEZ_KOMY = []
+
+
 def skorochennia(teka=TEKA):
     """Постійні скорочення зворотів: {'EUR': 'Відомства … (EUIPO)'} — у перекладі порції пишуть $EUR."""
     f = os.path.join(teka, 'skorochennia.tsv')
@@ -1282,6 +1293,8 @@ def zauvazhennia(o, u, term):
         z.append('повтор слова')
     if re.search(r'статт[юі] 47 статті|@[A-Z]|\$[A-Z]|\bСТТ\b|\bMBI\b', u):
         z.append('макрос')
+    if bez_komy().search(u):
+        z.append('кома після назви акта')
     if re.search(r'[а-яіїєґ][a-z]|[a-z][а-яіїєґ]', u, re.I):
         z.append('мішані абетки')
     z += [f'термін «{m.group(0)}» — потрібно «{tak}»' for ro, ne, tak in term if ro.search(o) for m in [ne.search(u)] if m]

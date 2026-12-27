@@ -33,6 +33,11 @@ class Pereklad(unittest.TestCase):
         self.assertEqual(self.pam.slova_ua('Rule of law – Independence of judges'), 'Верховенство права – Незалежність суддів.')
         self.assertFalse(self.pam.slova_ua('Rule of law – Something not translated'))      # без суміші мов
 
+    def test_kryta_koma(self):
+        o, u = 'Article 6 of Directive 2008/115 must be interpreted', dict((k, t) for k, _, t in p.makrosy())['@Aret']
+        self.assertIn('кома після назви акта', p.zauvazhennia(o, f'Статтю 6 Директиви {u} слід тлумачити', []))
+        self.assertNotIn('кома після назви акта', p.zauvazhennia(o, f'Статтю 6 Директиви {u}, слід тлумачити', []))
+
     def test_bahatoznachnyi_frahment(self):
         self.pam.slova.update({'Limitation': 'Строк давності', 'Article 52(1) \u2013 Limitation': 'Пункт 1 статті 52 \u2013 Обмеження'})
         self.assertEqual(self.pam.slova_ua('Rule of law \u2013 Article 52(1) \u2013 Limitation'),
