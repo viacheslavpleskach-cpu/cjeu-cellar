@@ -1199,7 +1199,9 @@ def perevirka(o, u, typ):
         nu, pu = len(re.findall(r'не перешкоджа|не має наслідком', u)), len(re.findall(r'не допуска(?:є|ють)', u))
         if ne != nu or (pe > 0) != (pu > 0):
             z.append(f'не допускає / не перешкоджає: {pe}/{ne} — {pu}/{nu}')
-    if len(o) > 120 and not 0.6 < len(u) / len(o) < 1.5:
+    # «(ii)» третього рівня українською — «підпункт «ii» »: на 11 знаків довше; лише верхня межа
+    trety = 11 * len(re.findall(r'\((?:[a-z]{1,2}|\d+)\)\([ivx]+\)', o))
+    if len(o) > 120 and not (0.6 < len(u) / len(o) and len(u) < 1.5 * len(o) + trety):
         z.append(f'довжина {len(u) / len(o):.2f}')
     return z
 

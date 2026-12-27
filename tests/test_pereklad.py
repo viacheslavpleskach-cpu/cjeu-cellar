@@ -104,6 +104,17 @@ class Pereklad(unittest.TestCase):
         for o in ('EU figurative mark representing a cross', 'Earlier mark not used', 'EU trade mark proceedings', 'Genuine use of the mark'):
             self.assertIsNone(p.marka_ua(o), o)                              # описи й загальні вирази — лише з пам'яті
 
+    def test_dovzhyna_trety_riven(self):
+        """«(a)(ii)» українською довше, але запас — лише 11 знаків на посилання: зайвий текст перевірка бачить."""
+        o = ('Article 7(1)(e)(ii) and Article 51(1)(a) of Regulation (EC) No 40/94 (now Article 7(1)(e)(ii) and '
+             'Article 59(1)(a) of Regulation (EU) 2017/1001)')
+        u = ('Підпункт «ii» підпункту «e» пункту 1 статті 7 і підпункт «a» пункту 1 статті 51 Регламенту (ЄС) № 40/94 '
+             '(нині підпункт «ii» підпункту «e» пункту 1 статті 7 і підпункт «a» пункту 1 статті 59 Регламенту (ЄС) 2017/1001)')
+        self.assertEqual(p.perevirka(o, u, 'w'), [])
+        self.assertTrue(any('довжина' in z for z in p.perevirka(o, u + ' і зайвий текст, якого в оригіналі немає', 'w')))
+        bez = 'The Court dismisses the action brought by the applicant against the contested decision of the Board of Appeal of that office'
+        self.assertTrue(any('довжина' in z for z in p.perevirka(bez, 'я' * int(1.52 * len(bez)), 'w')))
+
     def test_vytraty_sprava_i_sud(self):
         """Номер справи після назви сторони (фр.) і «before the Court» у рішеннях Загального суду (1.6.1)."""
         k = p.Pamiat()
