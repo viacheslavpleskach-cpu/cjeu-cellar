@@ -106,3 +106,5 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)Chemicals Agency|produits chimiques	(?i)європейськ\w+ хімічн\w+ агентств	Європейське агентство з хімічних речовин (ECHA)
 (?i)Food Safety Authority|sécurité des aliments	(?i)європейськ\w+ агентств\w+ з безпечності	Європейський орган з безпечності харчових продуктів (EFSA)
 (?i)restrictive measures in (?:respect|view) of|mesures restrictives eu égard	(?i)про обмежувальні заходи (?:щодо дій|у зв|з огляду)	щодо обмежувальних заходів у зв'язку з
+(?i)active (?:ingredient|substance)|principes? actif|substances? actives?	(?i)\bдіюч\w+ речовин|активн\w+ інгредієнт	активна речовина
+(?i)supplementary protection cert|certificat complémentaire	(?i)свідоцтв\w+ додаткової охорони	сертифікат додаткової охорони (СДО)
