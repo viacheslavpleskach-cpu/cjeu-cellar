@@ -69,3 +69,4 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?is)^(?!.*people.s banks).*\bestablished in\b	(?i), заснован\w+ [ву] (?!форм|межах|рамках|\d)	що має місцезнаходження в …
 (?i)public policy	(?i)громадськ\w+ поряд	публічний порядок
 (?i)public security	(?i)публічн\w+ безпек	громадська безпека
+(?i)\bacts? adversely affecting|acte faisant grief	(?i)впливає на|впливають на|порушує права|зачіпає	акт, що порушує інтереси
