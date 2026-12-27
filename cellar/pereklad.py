@@ -407,10 +407,23 @@ def shablon(p):
     return None
 
 
+_ODNYNA = re.compile(r"^(?!.*(?:\beach\b|\bchacune?\b))(?:Orders (?P<a>[^;]+?),? to (?:bear|pay) (?:its|his|her) own costs|(?P<b>[^;]+?),? (?:est condamnée?|supportera|supporte)[ ,])")
+
+
+def _odna_storona(x):
+    """Одна сторона, у назві якої є кома («Penguin Random House Grupo Editorial, S.A.U., est condamnée»): однина дієслова — не перелік (1.4.5)."""
+    m = _ODNYNA.match(x)
+    a = m and (m.group('a') or m.group('b'))
+    if not a or ',' not in a or re.search(r'\b(?:and|et) (?:the|la|le) ', a) or (imena(a) or ('', 1))[1] < 2:
+        return None
+    u = _shablon(x.replace(a, '\x03X', 1))
+    return u.replace('\x03X', a) if u else None
+
+
 def _odyn(t):
     k = t[-1] if t[-1:] in '.;' else ''
     x = t.rstrip('.; ') + ('.' if re.search(r'(?:' + _FORMA + r')\.?[;.]?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else '')
-    u = _shablon(x) or vytraty_ua(x)
+    u = _odna_storona(x) or _shablon(x) or vytraty_ua(x)
     return u.rstrip('.') + k if u and k == '.' else u + k if u else None
 
 

@@ -72,3 +72,11 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)\bacts? adversely affecting|acte faisant grief	(?i)впливає на|впливають на|порушує права|зачіпає	акт, що порушує інтереси
 (?i)transpos	(?i)транспозиц	транспонування
 (?i)\bgrades? (?:AD|AST|laid)|\bpersonal grade	(?i)\b(?:ступен|ранг)\w*\b	клас (step — ступінь)
+(?i)\bhost (?:Member )?State|État membre d.accueil	(?i)приймальн	приймаюча держава-член
+(?i)impartial	(?i)неупередж	безсторонній, безсторонність
+(?i)material (?:damage|harm)|préjudice (?:im)?matériel	(?i)матеріальн\w+ шкод	майнова / немайнова шкода
+(?i)reasoned opinion|avis motivé	(?i)обґрунтован\w+ висновк	вмотивований висновок
+(?i)collective redundanc|licenciements? collectif	(?i)масов\w+ звільн	колективне звільнення
+(?i)public authorit	(?i)державн\w+ влад	орган публічної влади
+(?is)^(?!.*paragraph).*\bindent\b	(?i)абзац\w* \w+ (?:(?:під)?пункт|статт)	абзац перший переліку в пункті 2 статті …
+(?i)date of (?:the )?delivery of (?:the present|this) judgment	(?i)дати ухвалення цього рішення	дата проголошення рішення

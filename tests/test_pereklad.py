@@ -33,6 +33,15 @@ class Pereklad(unittest.TestCase):
         self.assertEqual(self.pam.slova_ua('Rule of law – Independence of judges'), 'Верховенство права – Незалежність суддів.')
         self.assertFalse(self.pam.slova_ua('Rule of law – Something not translated'))      # без суміші мов
 
+    def test_odna_storona_z_komoiu(self):
+        self.assertEqual(p.shablon('Penguin Random House Grupo Editorial, S.A.U., est condamnée aux dépens.'),
+                         'Penguin Random House Grupo Editorial, S.A.U. несе судові витрати.')
+        self.assertEqual(p.shablon('Orders Middle East Bank, Munich Branch to bear its own costs and to pay those incurred by the European Commission and by Clearstream Banking AG.'),
+                         'Middle East Bank, Munich Branch несе власні судові витрати та судові витрати Європейської Комісії і Clearstream Banking AG.')
+        self.assertIn('несуть', p.shablon('Orders the French Republic and the European Commission each to bear its own costs.'))
+        self.assertIn('несуть', p.shablon('Orders the United States of America to bear its own costs.'))
+        self.assertIn('несуть', p.shablon('Orders Diesel SpA, Apple Inc. and the European Commission to bear their own costs.'))
+
     def test_kryta_koma(self):
         o, u = 'Article 6 of Directive 2008/115 must be interpreted', dict((k, t) for k, _, t in p.makrosy())['@Aret']
         self.assertIn('кома після назви акта', p.zauvazhennia(o, f'Статтю 6 Директиви {u} слід тлумачити', []))
