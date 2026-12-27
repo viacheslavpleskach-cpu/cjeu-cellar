@@ -201,3 +201,4 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)likelihood of confusion|risque de confusion	(?i)ймовірн\w+ змішуванн	ймовірність сплутування
 (?i)\bovertime|heures supplémentaires	(?i)понаднормов	надурочна робота, надурочно
 (?i)European Enforcement Order|titre exécutoire européen	(?i)виконавч\w+ (?:напис|лист|наказ)	європейський виконавчий документ
+(?i)(?<!serious )criminal offences?|infractions? pénales?	(?i)запобігання злочинам|намагал\w+ вчинити злочин|умисн\w+ злочин|у вчиненні злочин	кримінальне правопорушення
