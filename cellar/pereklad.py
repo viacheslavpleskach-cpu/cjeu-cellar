@@ -42,7 +42,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.4.1'
+VERSIIA = '1.4.2'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -1184,6 +1184,7 @@ def rozhornuty(t, mk):
         t = t.replace(k, u)
     if re.search(r'@[A-Z]\w', t):
         raise SystemExit(f"невідомий макрос: {t[t.index('@'):][:30]}")
+    t = re.sub(r'\b((?:Європейського Парламенту і )?Ради|Комісії) \1(?= )', r'\1', t)      # «Директиви Ради @Apdv»: установа вже є в макросі (1.4.2)
     return komy(t, mk)
 
 

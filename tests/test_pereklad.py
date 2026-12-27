@@ -95,6 +95,8 @@ class Pereklad(unittest.TestCase):
             self.assertEqual(p.zhornuty('Directive ' + e, mk), 'Directive ' + k)
             self.assertEqual(p.rozhornuty('Директиви ' + k, mk), 'Директиви ' + u)
             self.assertEqual(p.perevirka(e, u, 'w'), [], k)
+        self.assertNotIn('Ради Ради', p.rozhornuty('Статтю 2 Директиви Ради @Apdv СТТ вона', mk))
+        self.assertIn('Ради 2002/584', p.rozhornuty('Рамкового рішення Ради @Aeaw', mk))
         with self.assertRaises(SystemExit):
             p.rozhornuty('Директиви @Aneveidomyi', mk)
 
