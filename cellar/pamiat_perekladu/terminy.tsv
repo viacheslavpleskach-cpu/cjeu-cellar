@@ -97,3 +97,4 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)plac\w+ on the market|mise sur le marché	(?i)(?:введенн|розміщенн)\w+ на рин(?:ок|ку)\b	введення в обіг
 (?i)maintenance obligation	(?i)про утримання	аліментні зобов'язання
 (?i)communicat\w+ to the public|communication au public	(?i)сповіщ\w+ [^.;,]{0,40}для загального відома	публічне сповіщення
+(?i)(imputab|attributab)\w* to the State	(?i)у вину державі|в провину державі	присвоєння заходу державі
