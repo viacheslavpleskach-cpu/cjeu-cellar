@@ -3341,7 +3341,7 @@ Chargeability of VAT	Настання обов'язку сплати ПДВ
 Chargeability of duties on all the transactions concerned	Обов'язок сплатити мито за всіма відповідними операціями
 Chargeability of excise duty	Виникнення обов'язку сплатити акцизний податок
 Chargeable event	Подія, що зумовлює оподаткування
-Chargeable event and chargeability of VAT	Податкова подія і виникнення обов'язку сплати ПДВ
+Chargeable event and chargeability of VAT	Подія, що зумовлює оподаткування, і виникнення обов'язку сплати ПДВ
 Chargeable event and place where the import VAT becomes chargeable	Оподатковувана подія і місце виникнення обов'язку сплатити ввізний ПДВ
 Charges	Плата
 Charges applicable	Плата, що застосовується
@@ -8627,7 +8627,7 @@ Exceptions to the right of withdrawal	Винятки з права на відм
 Exceptions to the right to compensation in the event of a flight cancellation	Винятки з права на компенсацію в разі скасування рейсу
 Exceptions to the standard method of calculation in circumstances and in accordance with criteria that are clearly determined	Винятки зі стандартного методу розрахунку за чітко визначених обставин і критеріїв
 Excess	Надлишок
-Excess VAT	Надмірно сплачений ПДВ
+Excess VAT	Надлишок ПДВ
 Excess VAT withheld following the initiation of a tax inspection procedure	Надмірно сплачений ПДВ, утриманий після початку процедури податкової перевірки
 Excess profit exemption	Звільнення надлишкового прибутку від оподаткування
 Excess quantity of goods discovered after the release of the goods	Надлишкова кількість товарів, виявлена після випуску товарів
@@ -14173,7 +14173,7 @@ Nutrition and health claims made on foods	Твердження про пожив
 Nutrition declaration	Декларація про поживну цінність
 Nutrition monitoring and advice	Дієтологічний супровід і консультування
 Nutritional and health claims concerning foodstuffs	Твердження про поживну цінність і користь для здоров'я щодо харчових продуктів
-Nutritional and health claims made on foods	Твердження про харчову цінність і користь харчових продуктів для здоров'я
+Nutritional and health claims made on foods	Твердження про поживну цінність і користь для здоров'я щодо харчових продуктів
 Nutritional requirements	Потреби в харчуванні
 Nécessité de la transmission de données à caractère personnel dans un but spécifique d’intérêt public	Необхідність передавання персональних даних для конкретної мети у суспільних інтересах
 Nécessité d’un permis d’urbanisme	Потреба в дозволі на забудову
@@ -16490,7 +16490,7 @@ Procédure partiellement par défaut	Частково заочне провад�
 Procédure préjudicielle d’urgence	Термінове преюдиційне провадження
 Procédure spéciale nationale	Національна спеціальна процедура
 Producer organisation and operational programmes	Організація виробників та операційні програми
-Product benchmark sub-installation	Підустановка з продуктовим еталоном
+Product benchmark sub-installation	Підустановка з еталонним показником для продуктів
 Product comparability	Порівнянність продуктів
 Product concerned	Відповідний товар
 Product consisting of different materials	Продукт, що складається з різних матеріалів
@@ -19939,7 +19939,7 @@ Single national accreditation body	Єдиний національний орг�
 Single national regulatory body for the railway sector	Єдиний національний регуляторний орган для залізничного сектору
 Single or multiple infringement	Одне або кілька порушень
 Single payment scheme	Схема єдиної виплати
-Single payment scheme or single area payment scheme	Схема єдиних виплат або схема єдиних виплат за площею
+Single payment scheme or single area payment scheme	Схема єдиних виплат або схема єдиної виплати за площу
 Single producer or importer	Єдиний виробник або імпортер
 Single railway area	Єдиний залізничний простір
 Single reservation through a Community air carrier	Єдине бронювання через авіаперевізника Співтовариства
@@ -22091,7 +22091,7 @@ Whether the information referred to in the information order is ‘foreseeably r
 Whether the leader of a temporary association of undertakings may rely on income received in relation to a previous public contract in the same area as the public contract at issue including where it did not itself exercise the activity which is the subject matter of the public contract at issue	Можливість керівника тимчасового об'єднання підприємств посилатися на доходи, отримані за попереднім публічним договором у тій самій сфері, що й спірний публічний договір, зокрема якщо він сам не здійснював діяльності, яка є предметом спірного публічного договору
 Whether the list at Article 42(3) is exhaustive in nature	Вичерпність переліку, наведеного в пункті 3 статті 42
 Whether the practice is capable of producing an exclusionary effect	Здатність практики спричинити наслідок у вигляді витіснення
-Whether the prior judgment entered in the terms of an arbitral award complies with the provisions and fundamental objectives of Regulation (EC) No 44/2001	Відповідність попереднього рішення, ухваленого в межах положень арбітражного рішення, положенням і основоположним цілям Регламенту (ЄС) № 44/2001
+Whether the prior judgment entered in the terms of an arbitral award complies with the provisions and fundamental objectives of Regulation (EC) No 44/2001	Відповідність попереднього рішення, ухваленого відповідно до змісту арбітражного рішення, положенням і основоположним цілям Регламенту (ЄС) № 44/2001
 Whether the processing is lawful	Законність опрацювання
 Whether the terms are in plain, intelligible language	Викладення умов простою і зрозумілою мовою
 Whether the ‘bridge bank’ can be sued	Можливість бути відповідачем для «перехідного банку»
