@@ -572,7 +572,7 @@ def _shablon(t):
         return _skasuvaty_radu(m.group(1), data_ua(*m.group(2, 3, 4)), m.group(5))
     m = re.match(r'Sets aside the (judgment|order) of the General Court of the European Union of ' + DATA + r',? (.+?) (?:v|and Others v) (.+?) \((T-\d+/\d+(?: \w+)?),( not published,)? (EU:T:\d+:\d+)\)$', s)
     if m and s.count('EU:T:') == 1:
-        a = nazva_ua(s[s.index(m.group(4)) + 4:s.index(' (' + m.group(7))].lstrip(', '))
+        a = nazva_ua(s[s.index(m.group(4)) + 4:s.index(' (' + m.group(7))].lstrip(', ').replace(' — ', ' – '))
         return f"Скасувати {'рішення' if m.group(1) == 'judgment' else 'ухвалу'} Загального суду Європейського Союзу від {data_ua(*m.group(2, 3, 4))} у справі {a} ({m.group(7)},{' не опубліковано,' if m.group(8) else ''} {m.group(9)})"
     m = re.match(r"(?:Dismisses|Rejects) the (action|appeal|request|application) (?:as to|for) the remainder$", s)
     if m:
