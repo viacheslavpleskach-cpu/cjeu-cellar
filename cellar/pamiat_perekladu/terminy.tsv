@@ -197,3 +197,6 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)\bpackag|\bpackets?\b	(?i)(?<!\w)пакованн	упаковка
 (?i)financial penalt	(?i)фінансов\w+ санкц|грошов\w+ стягнен	грошова санкція
 (?i)claim year|années? de demande	(?i)(?<!\w)заявн\w+ рок|заявочн|рок\w* подання заяв\b|рік подання заяв\b	рік подання заявок
+(?i)as to the remainder|pour le surplus	В іншій частині	у решті
+(?i)likelihood of confusion|risque de confusion	(?i)ймовірн\w+ змішуванн	ймовірність сплутування
+(?i)\bovertime|heures supplémentaires	(?i)понаднормов	надурочна робота, надурочно
