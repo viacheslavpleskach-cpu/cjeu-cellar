@@ -381,6 +381,20 @@ class ZvirkaNazv(unittest.TestCase):
         self.assertEqual(self.z(o, 'Судові витрати Robertet, Inc.;'), [])
         self.assertTrue(p.Pamiat().punkt_ua('Orders EUIPO to pay the costs incurred by Pasticceria Cristiani Sas di Sergio Cristiani & C.;').endswith('& C.;'))
 
+    def test_podil_i_pidpysy_182(self):
+        """Прізвища суддів після «… R.» / «… P.» і «dépens» без крапки, «[Signature]», злиті «rejeté 2)», перелік «1) … et 2) …» у пункті."""
+        r = p.rezoliutyvna
+        self.assertTrue(r("1. Le recours est rejeté. 2. UF supporte les dépens dans l’affaire T-502/24 R. Kowalik-Bańczyk da Silva Passos Pavelin", "da Silva Passos").endswith("T-502/24 R."))
+        self.assertTrue(r("1. Orders X to pay the costs in Case C-272/23 P. Biltgen Arastey Sahún Passer", "Passer").endswith("C-272/23 P."))
+        self.assertTrue(r("1. Orders X to pay the costs. [Signature]", "").endswith("costs."))
+        self.assertTrue(r("1) Le recours est rejeté 2) X Srl est condamnée aux dépens De Baere Steinfatt Kecsmár", "Kecsmár").endswith("aux dépens"))
+        for t in ("1. Orders X to pay the costs in Case T-1/24 R. Smith and others", "1. Orders X to pay the costs of Fabryka Mebli S.A. and Case T-1/24 R. ABC"):
+            self.assertEqual(r(t, ""), t)
+        self.assertEqual([x for _, x in p.punkty("1) Le recours est rejeté 2) X est condamnée aux dépens.")[1]], ["Le recours est rejeté", "X est condamnée aux dépens."])
+        self.assertEqual([n for n, _ in p.punkty("1) L’avis (AD 7) dans les domaines suivants : 1) Économie et 2) Macroéconomie, est annulé. 2) La Commission est condamnée aux dépens.")[1]], [1, 2])
+        u = p.Pamiat().rezoliutyvna_ua("Par ces motifs, LE TRIBUNAL (neuvième chambre) déclare et arrête : 1) Le recours est rejeté 2) Peace United Ltd est condamnée aux dépens.")
+        self.assertTrue(u.endswith("1. Позов відхилити. 2. Peace United Ltd несе судові витрати."), u)
+
     def test_pravyla_181(self):
         """Вади, помічені у вичитці частини 117: «і І», EDPS, «formerly» в дужках, крапка в «ltd.;», розірваний дефіс, «та всі»."""
         u = p.Pamiat().punkt_ua

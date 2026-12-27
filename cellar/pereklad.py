@@ -46,7 +46,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.8.1'
+VERSIIA = '1.8.2'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -78,15 +78,22 @@ def frahmenty(w):
 
 
 def punkty(r):
-    """(вступ, [(номер або 0, текст)]) — пункти «1. … 2. …» чи «1) … 2) …» з послідовними номерами; «1.2», «No. 2)» — не номер пункту (1.4.1), «lots nos 1 et 2)» — теж (1.8.1)."""
+    """(вступ, [(номер або 0, текст)]) — пункти «1. … 2. …» чи «1) … 2) …» з послідовними номерами; «1.2», «No. 2)» — не номер пункту (1.4.1), «lots nos 1 et 2)» — теж (1.8.1);
+    «… est rejeté 2) …» без крапки — поділ, а «1) … et 2) …» усередині пункту, коли далі є «. 2)», — ні (1.8.2)."""
     t = norm(r)
     m = _VSTUP.match(t)
     vstup, t = (m.group(1), t[m.end():]) if m else ('', t)
     mezhi, i = [], 0
     while True:
-        n = re.compile(r"(?:(?<=^)|(?<=[.;:,\u2019\u201d\u00bb)\]] )|(?<=and )|(?<=et ))(?<!\d et )(?<!\d and )(?<!No\. )(?<!n° )%d[.)](?!\d) ?(?=\S)" % (len(mezhi) + 1)).search(t, i)
+        n = re.compile(r"(?:(?<=^)|(?<=[.;:,\u2019\u201d\u00bb)\]] )|(?<=rejeté )|(?<=and )|(?<=et ))(?<!\d et )(?<!\d and )(?<!No\. )(?<!n° )%d[.)](?!\d) ?(?=\S)" % (len(mezhi) + 1)).search(t, i)
         if not n:
             break
+        if re.search(r'\b(?:and|et) $', t[:n.start()]):
+            dali = re.compile(r'[.;] (%d[.)] ?)(?=\S)' % (len(mezhi) + 1)).search(t, n.end())
+            if dali:
+                mezhi.append(dali.span(1))
+                i = dali.end()
+                continue
         mezhi.append((n.start(), n.end()))
         i = n.end()
     if not mezhi or (len(mezhi) < 2 and mezhi[0][0] > 0):
@@ -1133,7 +1140,12 @@ class Pamiat:
         return s[:1].upper() + s[1:] + '.'
 
     def punkt_ua(self, p):
-        u = sumy(self.punkty.get(p) or shablon(p))
+        u = self.punkty.get(p)
+        if not u:
+            u = shablon(p)
+            if u and re.search(r', (?:including|y compris)\b', u):      # правило не розібрало застереження — потрібен переклад у пам'яті (1.8.2)
+                u = None
+        u = sumy(u)
         u = u and re.sub(r', (?:formerly|anciennement) ([^,]+?) (?=нес(?:е|уть)\b)', r', раніше \1, ', u)       # (1.5.1)
         u = u and re.sub(r'\((?:formerly|anciennement) ([^()]*)\)', lambda m: '(раніше ' + re.sub(r' (?:and|et) ', ' і ', m[1]) + ')', u)
         u = u and re.sub(r'(?<=[^\W\d_]) \u2011 (?=[^\W\d_])', '-', u)       # «Baden ‑ Württemberg» — розірваний дефіс CELLAR (1.8.1)
@@ -1149,6 +1161,8 @@ class Pamiat:
         u = [(n, self.punkt_ua(p)) for n, p in pp]
         if v is None or not u or any(x is None for _, x in u):
             return ''
+        # «Le recours est rejeté 2) …» — в оригіналі без крапки (1.8.2)
+        u = [(n, x + '.' if i + 1 < len(u) and x.endswith('відхилити') else x) for i, (n, x) in enumerate(u)]
         return ' '.join(([v] if v else []) + [(f'{n}. ' if n else '') + x for n, x in u])
 
     def nazva(self, n):
@@ -1217,8 +1231,28 @@ def perevirka(o, u, typ):
     return z
 
 
+_PIDPYS = re.compile(r"\s*\[Signatures?\]\s*$")
+_PISLIA_NOMERA = re.compile(r"\d\s+(?:P|R|RENV|REV|PPU)\.(?=\s)|\b(?:dépens|costs)(?=\s)")
+
+
+def _bez_zalyshkiv(t):
+    """Прізвища суддів після номера справи «T-502/24 R.» чи «C-272/23 P.» (крапка належить і номеру, і реченню) або після «dépens» / «costs»
+    без крапки, а також «[Signature]» (1.8.2). Відрізається лише кінець із самих власних назв, щонайменше двох."""
+    t = _PIDPYS.sub('', t or '')
+    if not t or t[-1] in ".;:)»”\"":
+        return t
+    m = None
+    for m in _PISLIA_NOMERA.finditer(t):
+        pass
+    if m:
+        imena = [w for w in t[m.end():].split() if w not in cjeu._CHASTKY]
+        if len(imena) >= 2 and all(w[0].isupper() and not w.isupper() and re.fullmatch(r"[\w'’‑‐-]+", w) and not re.search(r'\d', w) for w in imena):
+            return t[:m.end()]
+    return t
+
+
 def rezoliutyvna(r, dopovidach=''):
-    return cjeu.bez_pidpysiv(bez_oholoshennia(r), dopovidach)
+    return _bez_zalyshkiv(cjeu.bez_pidpysiv(bez_oholoshennia(r), dopovidach))
 
 
 # ---------- команди ----------
