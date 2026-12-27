@@ -187,3 +187,4 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)intra-Community (?:suppl|acqui)	(?i)внутрішньосоюзн\w+ (?:постав|придб)	поставка (придбання) в межах Співтовариства
 (?i)burden of proving	(?i)тягар\w* доведення	тягар доказування
 (?i)family benefits	(?i)сімейн\w+ допомог	сімейні виплати
+(?i)transfers? of undertakings	(?i)передач\w+ підприємств	передання підприємств
