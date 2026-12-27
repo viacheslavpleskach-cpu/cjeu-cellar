@@ -214,6 +214,7 @@ class NazvyZIe(unittest.TestCase):
         """Назва з комами без «and» — одна сторона (1.5.1)."""
         q = p.Pamiat()
         self.assertEqual(q.punkt_ua('Orders Vallegre, Vinhos do Porto, SA to pay the costs.'), 'Vallegre, Vinhos do Porto, SA несе судові витрати.')
+        self.assertEqual(q.punkt_ua('Orders EUIPO to pay the costs incurred by LG Electronics, Inc.;'), q.punkt_ua('Orders EUIPO to pay the costs incurred by LG Electronics, Inc.') + ';')     # крапка скорочення перед «;»
         self.assertEqual(q.punkt_ua('Orders Alfa GmbH, Beta SA and Gamma Ltd to pay the costs.'), 'Alfa GmbH, Beta SA і Gamma Ltd несуть судові витрати.')
         self.assertEqual(q.punkt_ua('Orders Alfa “Beta” SA to pay the costs.'), 'Alfa «Beta» SA несе судові витрати.')
         self.assertEqual(q.punkt_ua('Orders the Mr Jan Novak to pay the costs.'), 'Пан Jan Novak несе судові витрати.')

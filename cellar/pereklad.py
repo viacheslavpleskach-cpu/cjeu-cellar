@@ -478,7 +478,7 @@ def _odna_storona(x):
 
 def _odyn(t):
     k = t[-1] if t[-1:] in '.;' else ''
-    x = t.rstrip('.; ') + ('.' if re.search(r'(?:' + _FORMA + r')\.?[;.]?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else '')
+    x = t.rstrip('.; ') + ('.' if re.search(r'\b(?:Inc|Corp|Co|Ltd)\.;$', t) or re.search(r'(?:' + _FORMA + r')\.?[;.]?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else '')
     _MOVA['en'] = bool(re.match(r'(?:Orders|Declares|Dismisses|Annuls|Sets aside|Joins|Refers)\b', x))
     u = _odna_storona(x) or _shablon(x) or vytraty_ua(x)
     return u.rstrip('.') + k if u and k == '.' else u + k if u else None
