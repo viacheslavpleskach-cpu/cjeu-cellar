@@ -193,5 +193,23 @@ class Pereklad(unittest.TestCase):
         self.assertEqual(pohani, [])
 
 
+class NazvyZIe(unittest.TestCase):
+    """Назви справ і компаній: «et» у французькій назві, установи з «and», об'єднані справи, лапки (1.4.5)."""
+
+    def test_et_u_frantsuzkii_nazvi(self):
+        self.assertEqual(p.nazva_ua("Eurelec Trading SCRL and Scabel SA v Ministre de l'Économie et des Finances."),
+                         "Eurelec Trading SCRL та Scabel SA проти Ministre de l'Économie et des Finances")
+        self.assertEqual(p.nazva_ua("Daldewolf et EQ contre Conseil de l'Union européenne."), 'Daldewolf та EQ проти Ради Європейського Союзу')
+
+    def test_ustanova_z_and(self):
+        self.assertEqual(p.nazva_ua('IF v European Centre for Disease Prevention and Control.'), 'IF проти Європейського центру профілактики та контролю захворювань (ECDC)')
+
+    def test_ob_iednani_spravy(self):
+        self.assertEqual(p.nazva_ua('KF v European Commission and TB v Council of the European Union.'), 'KF проти Європейської Комісії та TB проти Ради Європейського Союзу')
+
+    def test_lapky_v_nazvi_kompanii(self):
+        self.assertEqual(p.Pamiat().punkt_ua('Orders ZAO Korporaciya ‘Masternet’ to pay the costs.'), 'ZAO Korporaciya «Masternet» несе судові витрати.')
+
+
 if __name__ == '__main__':
     unittest.main()

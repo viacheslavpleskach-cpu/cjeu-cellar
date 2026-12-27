@@ -87,3 +87,6 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)dependent child allowance	(?i)утриманц	допомога на утримання дитини
 (?i)\btemporary (?:agent|staff)	(?i)тимчасов\w+ працівник	тимчасовий службовець
 (?i)classified information	(?i)інформаці\w+ з обмеженим доступом	секретна інформація
+(?i)appraisal|staff reports	(?i)\bатестаці	оцінювання
+(?i)Energy Regulators	(?i)регуляторів енергетики|співробітництва енергетичних	зі співпраці енергетичних регуляторів (ACER)
+(?i)Law Enforcement Cooperation	(?i)правоохоронного співробітництва	зі співпраці правоохоронних органів (Європол)

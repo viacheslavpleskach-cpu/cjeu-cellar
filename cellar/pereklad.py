@@ -148,7 +148,7 @@ def _storony():
              ('European Chemicals Agency', 'European Chemicals Agency (ECHA)', 'ECHA', 'Agence européenne des produits chimiques', 'Agence européenne des produits chimiques (ECHA)')),
             ('Європейське агентство з лікарських засобів (EMA)', 'Європейського агентства з лікарських засобів (EMA)',
              ('European Medicines Agency', 'European Medicines Agency (EMA)', 'EMA', 'Agence européenne des médicaments', 'Agence européenne des médicaments (EMA)')),
-            ('Агентство Європейського Союзу зі співпраці регуляторів енергетики (ACER)', 'Агентства Європейського Союзу зі співпраці регуляторів енергетики (ACER)',
+            ('Агентство Європейського Союзу зі співпраці енергетичних регуляторів (ACER)', 'Агентства Європейського Союзу зі співпраці енергетичних регуляторів (ACER)',
              ('European Union Agency for the Cooperation of Energy Regulators', 'European Union Agency for the Cooperation of Energy Regulators (ACER)', 'ACER',
               "Agence de l'Union européenne pour la coopération des régulateurs de l'énergie", "Agence de l'Union européenne pour la coopération des régulateurs de l'énergie (ACER)")),
             ('Агентство Європейського Союзу з основних прав (FRA)', 'Агентства Європейського Союзу з основних прав (FRA)',
@@ -169,6 +169,32 @@ def _storony():
              ('European Research Council Executive Agency', 'European Research Council Executive Agency (ERCEA)', 'ERCEA', 'Agence exécutive du Conseil européen de la recherche', 'Agence exécutive du Conseil européen de la recherche (ERCEA)')),
             ('Європейське виконавче агентство з досліджень (REA)', 'Європейського виконавчого агентства з досліджень (REA)',
              ('European Research Executive Agency', 'European Research Executive Agency (REA)', 'REA', 'Agence exécutive européenne pour la recherche', 'Agence exécutive européenne pour la recherche (REA)')),
+            ('Агентство Європейського Союзу з оперативного управління великомасштабними ІТ-системами у просторі свободи, безпеки і правосуддя (eu-LISA)', 'Агентства Європейського Союзу з оперативного управління великомасштабними ІТ-системами у просторі свободи, безпеки і правосуддя (eu-LISA)',
+             ('European Union Agency for the Operational Management of Large-Scale IT Systems in the Area of Freedom, Security and Justice', 'European Union Agency for the Operational Management of Large-Scale IT Systems in the Area of Freedom, Security and Justice (eu-LISA)', 'eu-LISA')),
+            ('Європейський центр профілактики та контролю захворювань (ECDC)', 'Європейського центру профілактики та контролю захворювань (ECDC)',
+             ('European Centre for Disease Prevention and Control', 'European Centre for Disease Prevention and Control (ECDC)', 'Centre européen de prévention et de contrôle des maladies', 'Centre européen de prévention et de contrôle des maladies (ECDC)', 'ECDC')),
+            ('Європейське оборонне агентство (EDA)', 'Європейського оборонного агентства (EDA)',
+             ('European Defence Agency', 'European Defence Agency (EDA)', 'Agence européenne de défense', 'Agence européenne de défense (EDA)', 'EDA')),
+            ('Агентство Європейського Союзу з кібербезпеки (ENISA)', 'Агентства Європейського Союзу з кібербезпеки (ENISA)',
+             ('European Union Agency for Cybersecurity', 'European Union Agency for Cybersecurity (ENISA)', "Agence de l'Union européenne pour la cybersécurité", "Agence de l'Union européenne pour la cybersécurité (ENISA)", 'ENISA')),
+            ('Виконавче агентство Європейської ради з інновацій та МСП (Eismea)', 'Виконавчого агентства Європейської ради з інновацій та МСП (Eismea)',
+             ('European Innovation Council and SMEs Executive Agency', 'European Innovation Council and SMEs Executive Agency (Eismea)', "Agence exécutive pour le Conseil européen de l'innovation et les PME", "Agence exécutive pour le Conseil européen de l'innovation et les PME (Eismea)", 'Eismea')),
+            ("Європейське виконавче агентство з питань охорони здоров'я та цифрових технологій (HaDEA)", "Європейського виконавчого агентства з питань охорони здоров'я та цифрових технологій (HaDEA)",
+             ('European Health and Digital Executive Agency', 'European Health and Digital Executive Agency (HaDEA)', 'HaDEA')),
+            ('Агентство Європейського Союзу з питань наркотиків (EUDA)', 'Агентства Європейського Союзу з питань наркотиків (EUDA)',
+             ('European Union Drugs Agency', 'European Union Drugs Agency (EUDA)', 'EUDA')),
+            ("Європейське агентство з безпеки та здоров'я на роботі (EU-OSHA)", "Європейського агентства з безпеки та здоров'я на роботі (EU-OSHA)",
+             ('European Agency for Safety and Health at Work', 'European Agency for Safety and Health at Work (EU-OSHA)', 'EU-OSHA')),
+            ('Європейське агентство з контролю за рибальством (EFCA)', 'Європейського агентства з контролю за рибальством (EFCA)',
+             ('European Fisheries Control Agency', 'European Fisheries Control Agency (EFCA)', 'Agence européenne de contrôle des pêches', 'Agence européenne de contrôle des pêches (EFCA)', 'EFCA')),
+            ('Супутниковий центр Європейського Союзу (SatCen)', 'Супутникового центру Європейського Союзу (SatCen)',
+             ('European Union Satellite Centre', 'European Union Satellite Centre (SatCen)', "Centre satellitaire de l'Union européenne", "Centre satellitaire de l'Union européenne (SatCen)", 'SatCen')),
+            ('Виконавче агентство з питань інновацій і мереж (INEA)', 'Виконавчого агентства з питань інновацій і мереж (INEA)',
+             ('Innovation and Networks Executive Agency', 'Innovation and Networks Executive Agency (INEA)', 'INEA')),
+            ('Європейське агентство з авіаційної безпеки (EASA)', 'Європейського агентства з авіаційної безпеки (EASA)',
+             ('European Aviation Safety Agency', 'European Aviation Safety Agency (EASA)', 'EASA')),
+            ('Виконавче агентство з питань освіти, аудіовізуальних засобів і культури (EACEA)', 'Виконавчого агентства з питань освіти, аудіовізуальних засобів і культури (EACEA)',
+             ('Education, Audiovisual and Culture Executive Agency', 'Education, Audiovisual and Culture Executive Agency (EACEA)')),
             ('Європейське виконавче агентство з клімату, інфраструктури та довкілля (CINEA)', 'Європейського виконавчого агентства з клімату, інфраструктури та довкілля (CINEA)',
              ('European Climate, Infrastructure and Environment Executive Agency', 'European Climate, Infrastructure and Environment Executive Agency (CINEA)', 'CINEA')),
             ('Європейський центр розвитку професійної підготовки (Cedefop)', 'Європейського центру розвитку професійної підготовки (Cedefop)',
@@ -919,7 +945,10 @@ def lapky(t):
     return re.sub(r'\u00ab\s+([^\u00bb]+?)\s*\u00bb', '\u00ab\\1\u00bb', t)
 
 
-def _bik(x, v):
+_SKLADENI = sorted((k for k in STORONY if ' and ' in k or ' et ' in k), key=len, reverse=True)
+
+
+def _bik(x, v, en=False):
     x, inshi = x.strip(), ''
     m = re.search(r',? (?:and|et) (?:Others|others|Autres|autres)\.?$', x)
     if m:
@@ -930,12 +959,17 @@ def _bik(x, v):
     m = re.match(r'(.+?)( \(.+\)| [\u2013\u2014] .+)$', x)       # «Commission (Condor; restructuring aid)», «EUIPO — інший учасник»
     if m and zn(m.group(1)):
         return imia(m.group(1), v) + m.group(2) + inshi
-    out = ''
+    out, zakhyst = '', {}
+    for k in _SKLADENI if ' and ' in x or ' et ' in x else ():          # установа з «and», «et» чи комою в назві — одна сторона (1.4.5)
+        for m in list(re.finditer(r'(?<!\w)' + re.escape(k) + r'(?!\w)', x.replace('\u2019', "'"), re.I))[::-1]:
+            zakhyst[f'\x01{len(zakhyst)}\x02'] = k
+            x = x[:m.start()] + f'\x01{len(zakhyst) - 1}\x02' + x[m.end():]
     chastyny = re.split(r'( and | et |, )', x)
     ch = [chastyny[0]]                       # назви з «and» усередині («Council of … and …») зібрати не потрібно — їх знайдено вище
     zv = []
     for i in range(1, len(chastyny), 2):
         zv.append(chastyny[i]); ch.append(chastyny[i + 1])
+    ch = [zakhyst.get(_bez_artyklia(y), y) for y in ch]
     for i, y in enumerate(ch):
         u = imia(y, v) if zn(y) else y
         if i:
@@ -947,6 +981,8 @@ def _bik(x, v):
                 korotke = lambda q: re.fullmatch(r"(?:[^\W\d_]\.\s?|[^\W\d_]{1,3}\.?\s?){1,4}", q) and q.upper() == q
                 if zn(a1) and zn(y1):
                     out += ' і '
+                elif z == ' et ' and not zn(a1) and not zn(y1) and (en or re.match(r"(?:d['\u2019]|(?:de|des|du|la|le|les) )", y1)):
+                    out += z                # «et» усередині французької назви («Ministre de l'Économie et des Finances»; 1.4.5)
                 elif zn(a1) or zn(y1) or korotke(a1) or korotke(y1) or re.search(_FORMA + '$', a1) or (' ' in a1 and not _NE_OSOBA.match(y1)):
                     out += ' та '
                 else:
@@ -970,10 +1006,20 @@ def nazva_ua(n, nazvy=None):
         if m and not re.search(r' (?:v|contre) ', n[m.end():]):
             return lapky(ua + _bik(n[m.end():], 1))
     ch = re.split(r' (?:v|v\.|contre) ', n)
+    en = not re.search(r' contre ', n)       # в англійській назві сторони ділить «and», а «et» — частина французької назви
     if len(ch) == 2:
-        return lapky(_bik(ch[0], 0) + ' проти ' + _bik(ch[1], 1))
+        return lapky(_bik(ch[0], 0, en) + ' проти ' + _bik(ch[1], 1, en))
     if len(ch) == 1:
         return lapky(_bik(n, 0))
+    out = [ch[0]]                            # об'єднані справи «A v B and C v D»: «A проти B та C проти D», якщо місце поділу однозначне (1.4.5)
+    for c in ch[1:-1]:
+        y = re.split(r' and (?!Others\b)', c)
+        if len(y) != 2:
+            break
+        out += y
+    else:
+        out.append(ch[-1])
+        return lapky(' та '.join(_bik(out[i], 0, en) + ' проти ' + _bik(out[i + 1], 1, en) for i in range(0, len(out), 2)))
     return lapky(' проти '.join(re.sub(r',? and Others\b', ' та інші', c) for c in ch))
 
 
@@ -1017,7 +1063,8 @@ class Pamiat:
         return s[:1].upper() + s[1:] + '.'
 
     def punkt_ua(self, p):
-        return self.punkty.get(p) or shablon(p)
+        u = self.punkty.get(p) or shablon(p)
+        return u and re.sub(r"\u2018([^\u2018\u2019'\u00bb]+)['\u2019](?!\w)", '\u00ab\\1\u00bb', u)       # лапки в назвах компаній: ‘Azot’ → «Azot»
 
     def rezoliutyvna_ua(self, r):
         a, pp = punkty(r)
