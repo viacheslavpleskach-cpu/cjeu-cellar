@@ -131,3 +131,16 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)travel voucher	(?i)подорожн	туристичний ваучер
 (?i)\bappeals?\b|pourvoi	(?i)апеляційн\w+ скар[гз]	апеляція
 (?i)contract notice|avis de marché	(?i)оголошенн\w+ про тендер	оголошення про закупівлю
+(?i)primacy of the (?:regulation|directive)	(?i)верховенств	примат регламенту (не «верховенство»)
+(?i)\bindents?\b	(?is)^(?!.*перелік).*абзац	абзац перший переліку в пункті 2 статті … (indent)
+(?i)development aid worker	(?i)розвитку співпраці	працівник з допомоги розвитку
+(?i)registered offices?	(?i)зареєстрован\w+ офіс|статутн\w+ місцезнах	зареєстроване місцезнаходження
+(?i)capital goods	(?i)засоб\w+ виробництв|капітальн\w+ актив	капітальні товари
+(?i)legitimate (?:aim|objective)	(?i)\bзаконн\w+ (?:мет|ціл)	легітимна мета
+(?i)suspension arrangement	(?i)(?<!від)(?<!при)зупиненн\w+ сплати	режим відстрочення сплати
+(?i)periodic penalty|penalty payment|astreinte	(?i)періодичн\w+ штраф	пеня
+(?is)^(?!.*(?:professional|sole|registered) trader).*\btraders?\b	(?i)\bторгов(?:ець|ц\w+)\b	підприємець (trader у споживчому праві)
+(?i)reasonably well[- ]informed	(?i)(?:належно|розумно) (?:поінформован|обізнан)	достатньо поінформований, розумно уважний та обачний
+(?i)average consumer	(?i)пересічн	середній споживач
+(?i)off-premises	(?i)комерційн\w+ приміщен	договір, укладений поза торговельними приміщеннями
+.	(?i)королівств\w+ нідерландів	Королівство Нідерланди
