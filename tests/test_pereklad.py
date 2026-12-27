@@ -358,6 +358,11 @@ class ZvirkaNazv(unittest.TestCase):
     def test_artykl_pered_lapkamy(self):
         self.assertEqual(self.z('en qualit\u00e9 d\u2019\u201cassistant des h\u00f4pitaux\u201d', 'на посаді «assistant des h\u00f4pitaux»'), [])      # 1.6.1
 
+    def test_frantsuzki_lapky(self):
+        """« X » у назві сторони — українською без пробілів усередині лапок (1.7.1)."""
+        o = 'Oil company \u00ab\u00a0Lukoil\u00a0\u00bb PAO est condamn\u00e9e aux d\u00e9pens.'
+        self.assertEqual(p.Pamiat().punkt_ua(o), 'Oil company \u00abLukoil\u00bb PAO несе судові витрати.')
+
     def test_krapka_skorochennia(self):
         o = 'Orders EUIPO to pay the costs incurred by Robertet, Inc.;'
         self.assertEqual(self.z(o, 'Судові витрати Robertet, Inc;'), ['крапка скорочення'])

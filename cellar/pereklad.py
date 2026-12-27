@@ -44,7 +44,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.7.0'
+VERSIIA = '1.7.1'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -1130,6 +1130,7 @@ class Pamiat:
         u = u and re.sub(r', (?:formerly|anciennement) ([^,]+?) (?=нес(?:е|уть)\b)', r', раніше \1, ', u)       # (1.5.1)
         if u and '\u00ab' not in u:
             u = re.sub('\u201c([^\u201c\u201d\u00ab\u00bb]+)\u201d(?!\\w)', '\u00ab\\1\u00bb', u)       # “VEB.RF” → «VEB.RF»; усередині «…» лапки “…” лишаються (1.5.1)
+        u = u and re.sub('\u00ab[ \u00a0\u202f]+|[ \u00a0\u202f]+\u00bb', lambda m: m[0].strip(' \u00a0\u202f'), u)       # « Lukoil » → «Lukoil» (1.7.1)
         return u and re.sub(r"\u2018([^\u2018\u2019'\u00bb]+)['\u2019](?!\w)", '\u00ab\\1\u00bb', u)       # лапки в назвах компаній: ‘Azot’ → «Azot»
 
     def rezoliutyvna_ua(self, r):
