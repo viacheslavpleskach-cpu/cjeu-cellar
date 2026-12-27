@@ -117,3 +117,6 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)^(?:the )?references? for a preliminary ruling	(?i)^преюдиційн\w+ запит	преюдиційне звернення (reference); request — преюдиційний запит
 (?i)^(?:the )?requests? for a preliminary ruling \S	(?i)^преюдиційн\w+ звернен	преюдиційний запит (request); reference — преюдиційне звернення
 (?i)close-by destination	(?i)найближч	розташований поблизу пункт призначення
+(?i)refund of (?:the )?(?:VAT|value added tax)|Member State of refund	(?i)відшкодуванн\w+ (?:ПДВ|податку на додану)|член\w+ відшкодування	повернення ПДВ; держава-член повернення
+(?i)fixed establishment|établissement stable	(?i)постійн\w+ місц\w+ діяльн	постійне представництво
+(?i)material (?:or|and) non-material damage	(?i)матеріальн\w+ (?:або|чи|та|і) моральн	майнова або моральна шкода
