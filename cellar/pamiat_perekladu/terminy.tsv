@@ -80,3 +80,10 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)public authorit	(?i)державн\w+ влад	орган публічної влади
 (?is)^(?!.*paragraph).*\bindent\b	(?i)абзац\w* \w+ (?:(?:під)?пункт|статт)	абзац перший переліку в пункті 2 статті …
 (?i)date of (?:the )?delivery of (?:the present|this) judgment	(?i)дати ухвалення цього рішення	дата проголошення рішення
+(?i)\bclause \d	(?i)пункт\w* \d+(?:\(\d\))? рамкової угоди	клаузула 4 рамкової угоди; пункт 1 клаузули 4
+(?i)EUIPO|Intellectual Property Office	(?i)відомств\w+ інтелектуальної власності Європ	Відомство Європейського Союзу з інтелектуальної власності (EUIPO)
+(?i)non-renewal of|not to renew	(?i)\bнепродовжен\w+ (?!або)|не продовжувати	непоновлення, не поновлювати
+(?i)(?:appraisal|staff) reports?	(?i)атестаційн\w+ звіт	звіт про оцінювання
+(?i)dependent child allowance	(?i)утриманц	допомога на утримання дитини
+(?i)\btemporary (?:agent|staff)	(?i)тимчасов\w+ працівник	тимчасовий службовець
+(?i)classified information	(?i)інформаці\w+ з обмеженим доступом	секретна інформація
