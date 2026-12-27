@@ -200,3 +200,4 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)as to the remainder|pour le surplus	В іншій частині	у решті
 (?i)likelihood of confusion|risque de confusion	(?i)ймовірн\w+ змішуванн	ймовірність сплутування
 (?i)\bovertime|heures supplémentaires	(?i)понаднормов	надурочна робота, надурочно
+(?i)European Enforcement Order|titre exécutoire européen	(?i)виконавч\w+ (?:напис|лист|наказ)	європейський виконавчий документ
