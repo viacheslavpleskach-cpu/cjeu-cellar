@@ -55,3 +55,4 @@ Members? of (?:the )?(?:European )?Parliament	(?i)член\w* (?:Європей�
 (?i)communication to the public	(?i)доведен\w+ до загального|сповіщення для загального	публічне сповіщення
 (?i)\bimplementing (?:regulation|decision|directive|act)|(?:règlement|décision|directive|acte)s? d.exécution	(?i)\bвиконавч\w+ (?:регламент|рішен|директив|акт)	імплементаційний (Implementing Regulation — Імплементаційний регламент)
 (?i)food supplement|compléments? alimentaire	(?i)харчов\w* добав	дієтична добавка
+excise dut|droits? d.accise	(?i)акцизн\w+ зб[оі]р	акцизний податок
