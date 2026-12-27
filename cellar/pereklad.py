@@ -42,7 +42,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.4.2'
+VERSIIA = '1.4.3'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -716,7 +716,8 @@ def _stattia(x):
     if any(re.fullmatch('[ivx]{2,}', g) for g in gr) or len(gr) > 2 or (dali and not gr):
         return None
     zn = lambda g: g if g[0].isdigit() else f'\u00ab{g}\u00bb'
-    imen = lambda g, n=1: ('пункт' if g[0].isdigit() else 'підпункт') + ('и' if n > 1 else '')
+    # літера одразу після статті — «пункт «c» статті 2» (Article 2(c)); «підпункт» — лише всередині нумерованого пункту
+    imen = lambda g, n=1: ('пункт' if g[0].isdigit() or len(gr) == 1 else 'підпункт') + ('и' if n > 1 else '')
     if not gr:
         return f'стаття {st}', f'статті {st}'
     ost = [zn(gr[-1])]

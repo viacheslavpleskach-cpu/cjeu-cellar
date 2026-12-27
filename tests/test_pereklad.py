@@ -61,6 +61,8 @@ class Pereklad(unittest.TestCase):
 
     def test_posylannia_na_statti(self):
         self.assertEqual(p.posylannia_ua('Article 19(1) TEU'), 'Пункт 1 статті 19 ДЄС')
+        self.assertEqual(p.posylannia_ua('Article 2(c) TEU'), 'Пункт «c» статті 2 ДЄС')          # 1.4.3: літера без нумерованого пункту
+        self.assertEqual(p.posylannia_ua('Article 8(1)(b)'), 'Підпункт «b» пункту 1 статті 8')
         for t in ('Article 58(1)(a) and (2) of Regulation (EC) No 207/2009 (now Article 64(1)(a) and (2) of Regulation (EU) 2017/1001)',):
             u = p.posylannia_ua(t)
             self.assertTrue(u is None or ' – ' not in u, u)                  # тире — роздільник ланцюжка
