@@ -89,6 +89,7 @@ Absence de risque de confusion	Відсутність імовірності с�
 Absence d’atteinte à la renommée	Відсутність шкоди репутації
 Absence d’intérêt à agir	Відсутність інтересу в зверненні до суду
 Absence d’invitation du requérant à présenter une offre	Незапрошення позивача подати пропозицію
+Absence d’obligation générale de surveillance	Відсутність загального обов'язку моніторингу
 Absence d’éléments nouveaux substantiels	Відсутність істотних нових елементів
 Absence from the territory of the European Union for a period of 12 consecutive months	Відсутність на території Європейського Союзу протягом 12 місяців поспіль
 Absence in part of invitation to act	Часткова відсутність вимоги вчинити дії
@@ -533,6 +534,7 @@ Activity of ‘distribution of insurance’	Діяльність із «розп
 Activity of ‘insurance mediation’	Діяльність зі «страхового посередництва»
 Activity or inactivity of the proprietor	Діяльність чи бездіяльність власника
 Activité non achevée	Незавершена діяльність
+Activités de gardiennage et de sécurité	Охоронна діяльність і діяльність із забезпечення безпеки
 Actor	Актор
 Acts adversely affecting an official	Акти, що порушують інтереси посадовця
 Acts contrary to the dignity of the civil service	Дії, що суперечать гідності публічної служби
@@ -1890,6 +1892,7 @@ Article 2(e) of the CEOS	Пункт «e» статті 2 CEOS
 Article 2, paragraphe 1, sous a)	Підпункт «a» пункту 1 статті 2
 Article 2, paragraphe 1, sous c)	Підпункт «c» пункту 1 статті 2
 Article 2, paragraphe 1, sous d)	Підпункт «d» пункту 1 статті 2
+Article 2, paragraphe 1, sous g)	Підпункт «g» пункту 1 статті 2
 Article 2, paragraphe 1, sous g), de la décision 2014/145/PESC	Підпункт «g» пункту 1 статті 2 Рішення 2014/145/СЗБП
 Article 2, paragraphe 2	Пункт 2 статті 2
 Article 2, paragraphe 2, point 5	Підпункт 5 пункту 2 статті 2
@@ -1900,6 +1903,7 @@ Article 2, sous a)	Пункт «a» статті 2
 Article 2, sous b), du règlement (CE) no 261/2004	Пункт «b» статті 2 Регламенту (ЄС) № 261/2004
 Article 2, sous f), du règlement no 261/2004	Пункт «f» статті 2 Регламенту № 261/2004
 Article 2, sous g), du règlement no 261/2004	Пункт «g» статті 2 Регламенту № 261/2004
+Article 2, sous h)	Пункт «h» статті 2
 Article 2, sous h), du règlement no 261/2004	Пункт «h» статті 2 Регламенту № 261/2004
 Article 20 TFEU	Стаття 20 ДФЄС
 Article 20 and Article 23(2) of that directive	Стаття 20 і пункт 2 статті 23 цієї директиви
@@ -1972,10 +1976,14 @@ Article 3, first paragraph, points (b) and (c)	Пункти «b» і «c» аб�
 Article 3, first, second and final paragraphs	Абзаци перший, другий та останній статті 3
 Article 3, fourth paragraph	Абзац четвертий статті 3
 Article 3, paragraphe 1, paragraphe 2, sous a), et paragraphe 5, du règlement no 261/2004	Пункт 1, підпункт «a» пункту 2 і пункт 5 статті 3 Регламенту № 261/2004
+Article 3, paragraphe 1, sous a)	Підпункт «a» пункту 1 статті 3
 Article 3, paragraphe 1, sous b) et c)	Підпункти «b» і «c» пункту 1 статті 3
+Article 3, paragraphe 1, sous g)	Підпункт «g» пункту 1 статті 3
 Article 3, paragraphe 1, sous g), du règlement (UE) no 269/2014	Підпункт «g» пункту 1 статті 3 Регламенту (ЄС) № 269/2014
+Article 3, paragraphe 2	Пункт 2 статті 3
 Article 3, paragraphe 2, sous a)	Підпункт «a» пункту 2 статті 3
 Article 3, point 1	Пункт 1 статті 3
+Article 3, point 7, et article 59	Пункт 7 статті 3 і стаття 59
 Article 3, sous e), de la directive 2003/87/CE	Пункт «e» статті 3 Директиви 2003/87/ЄС
 Article 30, first subparagraph	Абзац перший статті 30
 Article 31 of Delegated Regulation (EU) No 6 40/2014	Стаття 31 Делегованого регламенту (ЄС) № 640/2014
@@ -2062,6 +2070,7 @@ Article 47, sous c), i), du RAA	Підпункт «i» пункту «c» ста
 Article 48(2) of the Charter of Fundamental Rights of the European Union	Пункт 2 статті 48 Хартії основних прав Європейського Союзу
 Article 48(b) of the CEOS	Пункт «b» статті 48 Умов зайнятості інших службовців
 Article 49 TEU	Стаття 49 ДЄС
+Article 49 TFUE	Стаття 49 ДФЄС
 Article 49(1) of the Charter of Fundamental Rights of the European Union	Пункт 1 статті 49 Хартії основних прав Європейського Союзу
 Article 5	Стаття 5
 Article 5 and Annex II	Стаття 5 і додаток II
@@ -2229,6 +2238,7 @@ Article XVI	Стаття XVI
 Article XVII	Стаття XVII
 Article XX(2)	Пункт 2 статті XX
 Article presented unassembled or disassembled	Виріб, поданий у незібраному або розібраному вигляді
+Articles 1 et 24 de la charte des droits fondamentaux de l’Union européenne	Статті 1 і 24 Хартії основних прав Європейського Союзу
 Articles 1 to 3	Статті 1–3
 Articles 1 to 5, 8 and 10	Статті 1–5, 8 і 10
 Articles 1, 7, 11 and 21 of the Charter of Fundamental Rights of the European Union	Статті 1, 7, 11 і 21 Хартії основних прав Європейського Союзу
@@ -2311,6 +2321,7 @@ Articles 94 to 97 of Regulation (EU) 2017/745	Статті 94–97 Реглам�
 Articles consisting of a structure, intended for cats, referred to as ‘cat scratching posts’	Вироби, що складаються з конструкції для котів, які називають «кігтеточками»
 Articles de presse	Статті в пресі
 Articles of association of a closed-end investment fund	Статут закритого інвестиційного фонду
+Articulation entre l’ancienne et la nouvelle version de ces articles utilisant cette notion	Співвідношення між попередньою і новою редакціями цих статей, у яких ужито це поняття
 Artificial conditions	Штучні умови
 Artificial diversion of profits	Штучне переміщення прибутку
 Artificial partitioning of the markets between Member States	Штучний поділ ринків між державами-членами
@@ -2821,6 +2832,7 @@ Cabotage operations	Каботажні операції
 Cabotage operations by coach and bus in the context of occasional services	Каботажні автобусні перевезення в межах нерегулярних перевезень
 Cabotage operations following an international carriage on one’s own account	Каботажні операції після міжнародного перевезення за власний рахунок
 Cabotage operations following that international carriage in the territory of the latter Member State	Каботажні операції після цього міжнародного перевезення на території цієї останньої держави-члена
+Cadre en vue d’accélérer le déploiement d’énergies renouvelables	Рамки для прискорення розгортання відновлюваної енергетики
 Calculated financial correction	Розрахункове фінансове коригування
 Calculation	Розрахунок
 Calculation errors	Помилки в розрахунках
@@ -3374,6 +3386,7 @@ Comisión Nacional de los Mercados y la Competencia (National Commission on Mark
 Comitology	Комітологія
 Commencement of the withdrawal period in the absence of any reference to the interest rate applicable in the case of late payments	Початок перебігу строку для відмови від договору, якщо процентну ставку, застосовну в разі прострочення платежу, не зазначено
 Comments of the European Commission communicated to the national regulatory authority	Зауваження Європейської Комісії, повідомлені національному регуляторному органу
+Commerce électronique	Електронна комерція
 Commercial aspects of intellectual property	Торговельні аспекти інтелектуальної власності
 Commercial communications	Комерційні повідомлення
 Commercial communications service provided by a member of a regulated profession	Послуга комерційних повідомлень, яку надає представник регульованої професії
@@ -3452,6 +3465,7 @@ Commission’s internal security investigation	Внутрішнє розслід
 Commission’s margin of discretion	Свобода розсуду Комісії
 Commission’s obligation to exercise particular vigilance	Обов'язок Комісії виявляти особливу пильність
 Commission’s pilot programme for recruiting junior administrators	Пілотна програма Комісії з добору молодших адміністраторів
+Commission’s refusal to pay interest on the excess amount received	Відмова Комісії сплатити проценти на надлишково отриману суму
 Commission’s right to file a complaint with the national judicial authorities before the conclusion of OLAF’s investigation	Право Комісії подати скаргу до національних судових органів до завершення розслідування OLAF
 Commitment	Зобов'язання
 Commitment over five years	П'ятирічне зобов'язання
@@ -3605,6 +3619,7 @@ Compensation and assistance to passengers	Компенсація і допомо
 Compensation and assistance to passengers in the event of denied boarding and of cancellation or long delay of flights	Компенсація та допомога пасажирам у разі відмови в посадці, скасування або тривалої затримки рейсів
 Compensation as a result of discriminatory legislation	Відшкодування через дискримінаційне законодавство
 Compensation at a standard rate for loss of enjoyment of the unduly paid amount of the fine	Фіксоване відшкодування за неможливість користуватися безпідставно сплаченою сумою штрафу
+Compensation at a standard rate for the loss of enjoyment of the amount unduly paid to the Commission	Відшкодування за фіксованою ставкою за неможливість користуватися сумою, безпідставно сплаченою Комісії
 Compensation awarded to a tenderer unlawfully excluded from a procedure for the award of a public contract	Відшкодування учасникові, незаконно виключеному з процедури укладення публічного договору
 Compensation bracket	Межі відшкодування
 Compensation for a delayed flight	Компенсація за затримку рейсу
@@ -4943,6 +4958,7 @@ Constructed import prices	Розрахункові імпортні ціни
 Constructed normal value	Розрахована нормальна вартість
 Construction and operation of treatment plants	Будівництво та експлуатація очисних споруд
 Construction and operation of wind turbines	Будівництво й експлуатація вітрових турбін
+Construction et exploitation d’éoliennes	Будівництво й експлуатація вітрових турбін
 Construction materials	Будівельні матеріали
 Construction of a building complex by an association without legal personality	Будівництво комплексу будівель об'єднанням без статусу юридичної особи
 Construction of a hotel and congress centre in Ingolstadt	Будівництво готелю та конгрес-центру в Інгольштадті
@@ -5180,6 +5196,7 @@ Convention de subvention	Угода про грант
 Convention de subvention conclue dans le cadre du programme-cadre pour la recherche et l’innovation “Horizon 2020” (2014-2020)	Угода про грант, укладена в межах Рамкової програми досліджень та інновацій «Горизонт 2020» (2014–2020)
 Convention defining the Statute of the European Schools	Конвенція про Статут європейських шкіл
 Convention drawn up on the basis of Article K.3 of the Treaty on European Union, on the protection of the European Communities’ financial interests	Конвенція про захист фінансових інтересів Європейських Співтовариств, складена на підставі статті K.3 Договору про Європейський Союз
+Convention d’Aarhus	Орхуська конвенція
 Convention for the Protection of Human Rights and Fundamental Freedoms	Конвенція про захист прав людини і основоположних свобод
 Convention for the Protection of Human Rights and Fundamental Freedoms, signed at Rome on 4 November 1950	Конвенція про захист прав людини і основоположних свобод, підписана в Римі 4 листопада 1950 року
 Convention for the avoidance of double taxation	Конвенція про уникнення подвійного оподаткування
@@ -6633,6 +6650,7 @@ Directive (UE) 2015/2366	Директива (ЄС) 2015/2366
 Directive (UE) 2019/944	Директива (ЄС) 2019/944
 Directive (UE) 2020/2184	Директива (ЄС) 2020/2184
 Directive 1999/70/EC	Директива 1999/70/ЄС
+Directive 2000/31/CE	Директива 2000/31/ЄС
 Directive 2000/35/CE	Директива 2000/35/ЄС
 Directive 2001/42/CE	Директива 2001/42/ЄС
 Directive 2002/19/EC (the Access Directive)	Директива 2002/19/ЄС (Директива про доступ)
@@ -6645,6 +6663,7 @@ Directive 2002/49/CE	Директива 2002/49/ЄС
 Directive 2003/88/EC	Директива 2003/88/ЄС
 Directive 2004/17/EC	Директива 2004/17/ЄС
 Directive 2004/38/CE	Директива 2004/38/ЄС
+Directive 2005/36/CE	Директива 2005/36/ЄС
 Directive 2006/112/CE	Директива 2006/112/ЄС
 Directive 2006/112/EC	Директива 2006/112/ЄС
 Directive 2006/112/EC, as amended by Directive 2008/8/EC	Директива 2006/112/ЄС зі змінами, внесеними Директивою 2008/8/ЄС
@@ -6657,6 +6676,7 @@ Directive 2008/118/EC	Директива 2008/118/ЄС
 Directive 2009/147/EC	Директива 2009/147/ЄС
 Directive 2009/72/EC	Директива 2009/72/ЄС
 Directive 2009/73/EC	Директива 2009/73/ЄС
+Directive 2010/63/UE	Директива 2010/63/ЄС
 Directive 2010/64/EU	Директива 2010/64/ЄС
 Directive 2011/16/EU, as amended by Directive (EU) 2018/822	Директива 2011/16/ЄС зі змінами, внесеними Директивою (ЄС) 2018/822
 Directive 2011/85/EU	Директива 2011/85/ЄС
@@ -6988,6 +7008,7 @@ Documents the authenticity of which cannot be established or the source of which
 Documents émanant d’un tiers	Документи, що походять від третьої особи
 Domain name ‘hofstede-insights.com’	Доменне ім'я «hofstede-insights.com»
 Domain name ‘hofstede-insights.net’	Доменне ім'я «hofstede-insights.net»
+Domaine coordonné	Координована сфера
 Domestic provision which was not the subject of the Commission’s investigation concerning the State aid at issue	Національне положення, яке не було предметом розслідування Комісії щодо відповідної державної допомоги
 Domestic violence	Домашнє насильство
 Domestic workers	Домашні працівники
@@ -7121,6 +7142,7 @@ Dénaturation des faits et des éléments de preuve	Спотворення фа�
 Dépassement de cette valeur de manière systématique et persistante	Систематичне і тривале перевищення цього значення
 Dépenses effectuées par le Portugal	Видатки, здійснені Португалією
 Dépenses exclues du financement	Видатки, виключені з фінансування
+Dérogation	Відступ
 Détermination du statut d’un aliment	Визначення статусу харчового продукту
 Détournement de pouvoir	Зловживання повноваженнями
 E 101 and A 1 Certificates	Довідки E 101 і A 1
@@ -8388,6 +8410,7 @@ Exhaustive nature of means of proof permitted by the directive	Вичерпни�
 Exhaustive nature of the conditions under which that preclusion can arise	Вичерпний характер умов, за яких може настати ця втрата права
 Exhaustive nature of the discrimination referred to	Вичерпний характер зазначених ознак дискримінації
 Exhumation of a body for the purpose of establishing parentage	Ексгумація тіла для встановлення батьківства
+Exigence d’une expérience de deux ans en qualité d’“assistant des hôpitaux” exerçant son activité au sein de cet établissement dans le cadre d’un contrat de travail	Вимога дворічного досвіду на посаді «assistant des hôpitaux» зі здійсненням діяльності в цій лікарні за трудовим договором
 Existence d’une restriction	Наявність обмеження
 Existence d’une “intention violente”	Наявність «насильницького наміру»
 Existence of a benefit	Наявність вигоди
@@ -9736,6 +9759,7 @@ Hygiene rules for food of animal origin	Гігієнічні правила що
 Hypothetical as-efficient competitor unable to replicate the practice	Неможливість для гіпотетичного такого самого ефективного конкурента відтворити практику
 Hypothetical costs	Гіпотетичні витрати
 Hypothetical nature of the question referred	Гіпотетичний характер поставленого питання
+Hébergement	Гостинг
 IOTC Resolution on the management of fish aggregating devices	Резолюція IOTC про управління пристроями скупчення риби
 IPA framework agreement Albania-EC	Рамкова угода IPA між Албанією і ЄС
 IT Consultancy for EIB-specific Applications	ІТ-консультування щодо спеціальних застосунків ЄІБ
@@ -10775,6 +10799,7 @@ Judge appointed by the President of the Republic of Poland on the basis of a res
 Judge not constituting an independent and impartial tribunal previously established by law	Суддя, який не є незалежним і безстороннім судом, попередньо встановленим законом
 Judge not constituting an ‘independent and impartial tribunal previously established by law’	Суддя, який не є «незалежним і безстороннім судом, попередньо встановленим законом»
 Judge of the Civil Chamber of the Sąd Najwyższy (Supreme Court, Poland)	Суддя Цивільної палати Верховного суду Польщі (Sąd Najwyższy)
+Judgment annulling a Commission decision excluding from EU financing certain expenditure incurred by the Member States under the EAGF and EAFRD	Рішення про скасування рішення Комісії, яким із фінансування ЄС виключено певні видатки, понесені державами-членами за рахунок EAGF та EAFRD
 Judgment annulling in part the decision and setting a fine in an amount identical to the amount of the fine originally imposed	Рішення про часткове скасування рішення і визначення штрафу, розмір якого дорівнює розміру первісно накладеного штрафу
 Judgment annulling the decision in part and fixing a fine in an amount identical to the amount of the fine initially imposed	Судове рішення про часткове скасування рішення і визначення штрафу в сумі, тотожній сумі первісно накладеного штрафу
 Judgment annulling the decision in part and reducing the amount of the fine imposed	Судове рішення про часткове скасування рішення і зменшення суми накладеного штрафу
@@ -11331,6 +11356,7 @@ Liability to that tax in the official’s Member State of residence which is nei
 Liberalisation of the market for the supply of electricity	Лібералізація ринку постачання електроенергії
 Liberté de circulation	Свобода пересування
 Liberté d’entreprise	Свобода підприємництва
+Liberté d’établissement	Свобода заснування
 Libre prestation des services	Свобода надання послуг
 Licence fraudulently obtained or relied on	Ліцензія, отримана або використана шахрайським шляхом
 Licences for the collection of bets	Концесії на приймання ставок
@@ -11591,6 +11617,7 @@ Lugano II Convention	Конвенція «Лугано II»
 Lump sum	Паушальна сума
 Lump sum payment	Паушальна сума
 Luxury leather goods	Предмети розкоші зі шкіри
+Législation nationale imposant une autorisation préalable pour l’exercice d’une telle activité	Національне законодавство, що вимагає попереднього дозволу на здійснення такої діяльності
 MARE, Senior and ECRN projects	Проєкти MARE, Senior і ECRN
 MDF panels and mouldings	Панелі та профілі з МДФ
 MEDIA Sub-programme	Підпрограма MEDIA
@@ -12077,6 +12104,7 @@ Mesures correctrices	Заходи з виправлення
 Mesures de lutte contre le retard de paiement dans les transactions commerciales	Заходи з боротьби з простроченням платежів у комерційних операціях
 Mesures restrictives eu égard à la situation au Yémen	Обмежувальні заходи з огляду на ситуацію в Ємені
 Mesures restrictives prises au regard de la situation en Ukraine	Обмежувальні заходи, ухвалені у зв'язку із ситуацією в Україні
+Mesures restrictives prises au regard de l’agression militaire contre l’Ukraine	Обмежувальні заходи у зв'язку з воєнною агресією проти України
 Mesures restrictives prises en raison des actions déstabilisant la République de Moldavie	Обмежувальні заходи, вжиті через дії, що дестабілізують Республіку Молдова
 Mesures restrictives prises en réaction aux graves violations des droits de l’homme et aux graves atteintes à ces droits	Обмежувальні заходи, вжиті у відповідь на серйозні порушення прав людини і серйозні посягання на ці права
 Mesures restrictives prises eu égard aux actions compromettant ou menaçant l’intégrité territoriale, la souveraineté et l’indépendance de l’Ukraine	Обмежувальні заходи, ухвалені у зв'язку з діями, які підривають територіальну цілісність, суверенітет і незалежність України або загрожують їм
@@ -12216,6 +12244,7 @@ Mobility of dockers between different port areas	Мобільність доке
 Modafinil market	Ринок модафінілу
 Modalities for calculation and publication	Порядок обчислення та опублікування
 Modalités de calcul de l’augmentation du taux de contrôle sur place	Спосіб розрахунку збільшення частки перевірок на місці
+Mode de reconnaissance de l’intérêt public supérieur	Спосіб визнання переважного суспільного інтересу
 Mode of action other than mere physical or mechanical action	Спосіб дії, інший, ніж суто фізична або механічна дія
 Modernisation of an aquaculture unit	Модернізація підприємства аквакультури
 Modification by the Council of the European Union of the proposal from the Commission	Зміна Радою Європейського Союзу пропозиції Комісії
@@ -12337,6 +12366,7 @@ Mutual trust	Взаємна довіра
 MyPVR user area	Особистий кабінет MyPVR
 Mécanisme de solidarité	Механізм солідарності
 Mécanisme pour l’interconnexion en Europe (MIE)	Механізм «Сполучення Європи» (CEF)
+Médecin ayant acquis une qualification au sein d’un établissement hospitalier situé dans un autre État membre	Лікар, який здобув кваліфікацію в лікарні, розташованій в іншій державі-члені
 Méthodologie tarifaire pour la distribution d’électricité utilisant une méthode fondée sur l’évolution des coûts historiques	Методологія тарифів на розподіл електроенергії, що використовує метод динаміки історичних витрат
 Name and address of the holder of the authorisation	Найменування та адреса власника дозволу
 Name of a colour	Назва кольору
@@ -13424,6 +13454,7 @@ Notion de “femme ou homme d’affaires ayant une activité dans des secteurs �
 Notion de “femme ou homme d’affaires influent ayant une activité en Russie”	Поняття «провідний підприємець, що здійснює діяльність у Росії»
 Notion de “femmes et hommes d’affaires ayant une activité dans des secteurs économiques qui fournissent une source substantielle de revenus au gouvernement de la Fédération de Russie”	Поняття «підприємці, що працюють у секторах економіки, які є істотним джерелом доходів уряду Російської Федерації»
 Notion de “femmes et hommes d’affaires influents exerçant des activités en Russie”	Поняття «провідні підприємці, що здійснюють діяльність у Росії»
+Notion de “femmes et hommes d’affaires influents”	Поняття «провідні підприємці»
 Notion de “plans et programmes”	Поняття «плани і програми»
 Notion de “prise de position” de la Commission européenne	Поняття «визначення позиції» Європейської Комісії
 Notion de “relations internationales”	Поняття «міжнародні відносини»
@@ -13432,6 +13463,7 @@ Notion de “soutien financier, technique et matériel à de graves violations d
 Notion de “transporteur aérien effectif”	Поняття «фактичний авіаперевізник»
 Notion de “vols avec correspondances”	Поняття «стикувальні рейси»
 Notion d’“allégation de santé”	Поняття «твердження про користь для здоров'я»
+Notion d’“autorité compétente”	Поняття «компетентний орган»
 Notion d’“installation”	Поняття «установка»
 Notion d’“unité technique fixe”	Поняття «стаціонарна технічна одиниця»
 Notion of ‘State aid’	Поняття «державна допомога»
@@ -13540,10 +13572,13 @@ Obligation de motivation	Обов'язок мотивування
 Obligation de prendre ces mesures “le plus rapidement possible”	Обов'язок вжити цих заходів «якнайшвидше»
 Obligation de présenter une attestation de conformité urbanistique	Обов'язок подати довідку про містобудівну відповідність
 Obligation de réexamen de cette situation	Обов'язок переглянути цю ситуацію
+Obligation de réexamen périodique	Обов'язок проводити періодичний перегляд
 Obligation d’assurer le respect des exigences minimales	Обов'язок забезпечити дотримання мінімальних вимог
+Obligation d’autorisation préalable octroyée par une autorité compétente	Обов'язок отримати попередній дозвіл компетентного органу
 Obligation d’examen des offres conforme aux critères énoncés dans les documents de marché	Обов'язок розглядати пропозиції за критеріями, наведеними в документації закупівлі
 Obligation d’exécuter les travaux exclusivement dans les locaux du bénéficiaire de la subvention	Обов'язок виконувати роботи виключно в приміщеннях бенефіціара гранту
 Obligation d’information des consommateurs	Обов'язок інформувати споживачів
+Obligation d’organiser une phase de participation du public préalablement à cette prolongation	Обов'язок провести етап участі громадськості до такого продовження
 Obligation for Member States to ensure that public authorities comply with the periods for payment laid down in that provision	Обов'язок держав-членів забезпечити дотримання органами публічної влади строків платежу, встановлених цим положенням
 Obligation for Member States to ensure that the determining authority is provided with appropriate means to carry out its tasks	Обов'язок держав-членів подбати про те, щоб орган, що ухвалює рішення, мав належні засоби для виконання своїх завдань
 Obligation for Member States to ensure that, in particular, veterinary surgeons and architects have the possibility to provide services, within the framework of the freedom to provide services, under the professional title of the host Member State	Обов'язок держав-членів забезпечити, щоб, зокрема, ветеринари й архітектори мали можливість надавати послуги в межах свободи надання послуг під професійним званням приймаючої держави-члена
@@ -14376,6 +14411,7 @@ Partial revocation declaration	Рішення про часткове припи
 Partial transposition	Часткове транспонування
 Partial withdrawal of the contested act	Часткове відкликання оскаржуваного акта
 Partial withdrawal of the opposition	Часткове відкликання заперечення
+Participation du public aux décisions relatives à des activités particulières	Участь громадськості в рішеннях щодо конкретних видів діяльності
 Participation exemption regime	Режим звільнення доходів від участі
 Participation in European platforms for the exchange of standard products for balancing energy	Участь у європейських платформах обміну стандартними продуктами балансуючої енергії
 Participation in activities the object or effect of which is to circumvent restrictive measures	Участь у діяльності, метою або наслідком якої є обхід обмежувальних заходів
@@ -14717,6 +14753,7 @@ Plan not capable of being implemented as approved	План, який не мож
 Plan or programme in the transport, town and country planning or land use sector	План або програма у сфері транспорту, містобудування чи землекористування
 Plan ou programme dans le secteur des transports, de l’aménagement du territoire urbain et rural ou de l’affectation des sols	План чи програма в секторі транспорту, міського і сільського планування або землекористування
 Planed wooden boards the four corners of which have been slightly rounded over the entire length of the board	Стругані дошки, чотири кути яких злегка заокруглено по всій довжині дошки
+Planification et octroi des permis	Планування і надання дозволів
 Planned aid for Hinkley Point C nuclear power station (United Kingdom)	Запланована допомога для атомної електростанції Hinkley Point C (Сполучене Королівство)
 Planned recapitalisation of a member by a private-law consortium of banks	Запланована рекапіталізація учасника приватноправовим консорціумом банків
 Planning and directing violent demonstrations	Планування насильницьких демонстрацій і керування ними
@@ -15512,6 +15549,9 @@ Priority order	Порядок пріоритетності
 Priority period	Строк пріоритету
 Priority when balancing legal interests in the individual case	Пріоритет під час зважування правових інтересів у конкретному випадку
 Priorité accordée auxdites mesures	Пріоритет, надаваний цим заходам
+Priorité de principe	Принциповий пріоритет
+Priorité lors de la mise en balance des intérêts juridiques dans chaque cas	Пріоритет під час зважування правових інтересів у конкретному випадку
+Prise en compte de garanties accordées dans l’État d’origine du prestataire de services	Урахування гарантій, наданих у державі походження надавача послуг
 Prisuttu’ and ‘Coppa de Corse’/‘Coppa de Corse	Prisuttu» і «Coppa de Corse»/«Coppa de Corse
 Prisuttu’, ‘Lonzo de Corse	Prisuttu», «Lonzo de Corse
 Prisuttu” et “Coppa de Corse”/“Coppa de Corse	Prisuttu і «Coppa de Corse»/Coppa de Corse
@@ -15889,6 +15929,8 @@ Projects of common interest of the European Union	Проєкти спільно�
 Projects of common interest to the EU	Проєкти, що становлять спільний інтерес для ЄС
 Projects which are recognised as being of overriding public interest	Проєкти, визнані такими, що становлять переважний суспільний інтерес
 Projet Everest	Проєкт Everest
+Projets reconnus comme présentant un intérêt public supérieur	Проєкти, визнані такими, що становлять переважний суспільний інтерес
+Prolongation de la durée de validité d’un permis d’exploitation d’un parc éolien	Продовження строку дії дозволу на експлуатацію вітрової електростанції
 Prolongation of a safeguard measure	Продовження захисного заходу
 Prolongation of concessions for the execution of works	Продовження концесій на виконання робіт
 Prolonged detention beyond the initial maximum period laid down under Article 15(5)	Продовження тримання під вартою понад початковий максимальний строк, установлений пунктом 5 статті 15
@@ -16000,8 +16042,10 @@ Protection against the effects of the extraterritorial application of legislatio
 Protection against the risk of indirect refoulement	Захист від ризику опосередкованого вислання
 Protection and promotion of the official language of a Member State	Захист і просування офіційної мови держави-члена
 Protection deriving from copyright	Захист, що випливає з авторського права
+Protection des animaux utilisés à des fins scientifiques	Захист тварин, використовуваних у наукових цілях
 Protection des consommateurs	Захист споживачів
 Protection des données à caractère personnel	Захист персональних даних
+Protection du paysage et du patrimoine	Охорона ландшафту і спадщини
 Protection for the inside of seats	Захист внутрішньої частини сидінь
 Protection in respect of unemployment	Захист від безробіття
 Protection in the event of removal, expulsion or extradition	Захист у разі видворення, вислання або екстрадиції
@@ -16506,6 +16550,7 @@ Reconciliation between the right of public access to official documents and the 
 Reconciliation with the fundamental rights to respect for private life and to the protection of personal data	Узгодження з основними правами на повагу до приватного життя і на захист персональних даних
 Reconciliation with the powers of the national data protection supervisory authorities	Узгодження з повноваженнями національних наглядових органів із захисту даних
 Reconciling the right to protection of personal data with the right to freedom of expression and information	Узгодження права на захист персональних даних зі свободою вираження поглядів та інформації
+Reconnaissance des qualifications professionnelles	Визнання професійних кваліфікацій
 Reconstitution of the taxable amount for income tax purposes	Відтворення бази оподаткування для цілей податку на доходи
 Reconstruction of prices	Відновлення цін
 Reconversion of facilities	Зміна призначення об'єктів
@@ -17029,6 +17074,7 @@ Regulatory procedure with scrutiny	Процедура регулювання з 
 Regulatory technical standards for Own Funds requirements for institutions	Регуляторні технічні стандарти щодо вимог до власних коштів установ
 Reimbursable services relating to fertility treatments	Відшкодовувані послуги, пов'язані з лікуванням безпліддя
 Reimbursement	Відшкодування
+Reimbursement by the Commission of the amount unduly received	Повернення Комісією безпідставно отриманої суми
 Reimbursement by the subsidiary limited to the costs incurred	Відшкодування дочірньою компанією лише понесених витрат
 Reimbursement ceiling for sleep apnoea devices	Гранична сума відшкодування витрат на апарати для лікування апное сну
 Reimbursement in travel vouchers	Відшкодування у вигляді туристичних ваучерів
@@ -17713,6 +17759,7 @@ Restriction to expenditure relating to households situated in a Member State or 
 Restriction to markets which have been subject to ex ante regulation	Обмеження ринками, які були предметом регулювання ex ante
 Restriction to only two organisational models for central purchasing bodies	Обмеження лише двома організаційними моделями центральних закупівельних організацій
 Restriction to partially taxable employed persons resident in a Member State or in a State party to the Agreement on the European Economic Area (EEA)	Обмеження працівниками з обмеженим податковим обов'язком, які проживають у державі-члені або в державі – учасниці Угоди про Європейський економічний простір (ЄЕП)
+Restriction à la libre circulation des services de la société de l’information en provenance d’un autre État membre	Обмеження вільного руху послуг інформаційного суспільства з іншої держави-члена
 Restriction ‘by effect’	Обмеження «за наслідком»
 Restriction ‘by object’	Обмеження «за метою»
 Restriction ‘by object’ or ‘by effect’	Обмеження «за метою» або «за наслідками»
@@ -18410,10 +18457,12 @@ Règlement (UE) 2015/2283	Регламент (ЄС) 2015/2283
 Règlement (UE) 2017/1939	Регламент (ЄС) 2017/1939
 Règlement (UE) 2019/943	Регламент (ЄС) 2019/943
 Règlement (UE) 2021/696	Регламент (ЄС) 2021/696
+Règlement (UE) 2022/2577	Регламент (ЄС) 2022/2577
 Règlement (UE) 2023/888	Регламент (ЄС) 2023/888
 Règlement (UE) 2024/1351	Регламент (ЄС) 2024/1351
 Règlement (UE) no 1151/2012	Регламент (ЄС) № 1151/2012
 Règlement (UE) no 1352/2014	Регламент (ЄС) № 1352/2014
+Règlement (UE) no 269/2014	Регламент (ЄС) № 269/2014
 Règlement (UE) no 36/2012	Регламент (ЄС) № 36/2012
 Règlement (UE) no 702/2014	Регламент (ЄС) № 702/2014
 Règlement (UE) no°1151/2012	Регламент (ЄС) № 1151/2012
@@ -18423,6 +18472,9 @@ Règlement d’exécution (UE) 2024/423	Імплементаційний рег�
 Réduction du montant de l’aide en cas d’absence de souscription d’une assurance couvrant au moins 50 % de la production annuelle moyenne ou des revenus liés à la production ainsi que les risques climatiques les plus fréquents dans l’État membre ou la région concernés	Зменшення суми допомоги за відсутності страхування, що покриває щонайменше 50 % середньорічного виробництва або пов'язаних з ним доходів, а також найпоширеніші кліматичні ризики у відповідній державі-члені чи регіоні
 Régime commun d’assurance maladie (RCAM) de l’Union européenne	Спільна система медичного страхування (RCAM) Європейського Союзу
 Régime d’autorisation	Дозвільний режим
+Réglementation nationale fixant les conditions d’accès au secteur à honoraires différents des médecins exerçant à titre libéral	Національне законодавство, що встановлює умови доступу самозайнятих лікарів до сектору нерегульованих гонорарів
+Réglementation nationale interdisant la fourniture de tels contenus à des mineurs et obligeant le prestataire à mettre en place un système de vérification d’âge	Національне законодавство, що забороняє надавати такий контент неповнолітнім і вимагає від надавача запровадити систему перевірки віку
+Réglementation nationale interdisant la rediffusion d’informations portant sur certains contrôles routiers	Національне законодавство, що забороняє ретранслювати інформацію про певні перевірки на дорогах
 Réglementation nationale prévoyant la prise en compte dans les tarifs de réseau des coûts relatifs aux obligations de service public imposées aux gestionnaires de réseau de distribution	Національне законодавство, за яким у мережевих тарифах слід ураховувати витрати на виконання обов'язків публічної служби, покладених на операторів систем розподілу
 Rémunération	Винагорода
 Réservation unique par l’intermédiaire d’une agence de voyages en ligne	Єдине бронювання за посередництвом туристичного агентства онлайн
@@ -18758,12 +18810,15 @@ Service provider having its seat in a third country	Надавач послуг,
 Service provider partially owned by the municipality	Надавач послуг, що частково належить муніципалітету
 Service supplied for an insurer, comprising different services	Послуга, надана страховикові, що складається з різних послуг
 Service used by an insurance company to review the accuracy of a diagnosis of serious illness and find and provide the best possible care and treatment abroad	Послуга, яку страхова компанія використовує для перевірки точності діагнозу тяжкої хвороби, пошуку й надання найкращого можливого догляду і лікування за кордоном
+Service électronique d’accès à du contenu pornographique	Електронна послуга доступу до порнографічного контенту
+Service électronique d’aide à la conduite ou à la navigation par géolocalisation	Електронна послуга допомоги водію чи геолокаційної навігації
 Service, by the court before which proceedings have been brought, of judicial documents on interveners in the proceedings	Вручення судом, до якого звернулися, судових документів особам, що вступають у справу
 Services	Послуги
 Services also having benefited third parties	Послуги, якими скористалися також треті особи
 Services ancillary to a credit agreement	Послуги, додаткові до кредитного договору
 Services consisting in the creation and production of cinematographic and audiovisual works	Послуги зі створення та виробництва кінематографічних та аудіовізуальних творів
 Services dans le marché intérieur	Послуги на внутрішньому ринку
+Services de la société de l’information	Послуги інформаційного суспільства
 Services de paiement dans le marché intérieur	Платіжні послуги на внутрішньому ринку
 Services directly linked to military equipment	Послуги, безпосередньо пов'язані з військовим обладнанням
 Services directly necessary for the exercise of the exempt activity	Послуги, безпосередньо потрібні для здійснення звільненої діяльності
@@ -21219,6 +21274,7 @@ the Framework Programme for Research and Innovation (2014-2020)	Рамкова �
 Égalité de traitement	Рівне ставлення
 Éléments de preuve du doute sérieux et raisonnable	Докази серйозного й обґрунтованого сумніву
 Évaluation des incidences de certains plans et programmes sur l’environnement	Оцінка впливу певних планів і програм на довкілля
+Évaluation et autorisation de projets impliquant l’utilisation d’animaux à des fins expérimentales ou à d’autres fins scientifiques	Оцінка і дозвіл проєктів, що передбачають використання тварин в експериментальних чи інших наукових цілях
 Évaluation et gestion du bruit dans l’environnement	Оцінка шуму в довкіллі та управління ним
 Évocation des appellations d’origine protégées antérieures “Lonzo de Corse”/“Lonzo de Corse	Асоціація (evocation) з ранішими захищеними назвами місць походження «Lonzo de Corse»/«Lonzo de Corse
 Évolution de la situation factuelle	Зміна фактичної ситуації
