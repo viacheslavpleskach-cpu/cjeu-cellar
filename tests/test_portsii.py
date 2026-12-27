@@ -1,0 +1,127 @@
+"""Офлайн-тести cellar/portsii.py — порції українського перекладу (без мережі; повний шлях — у тимчасовій копії репозиторію).
+
+Автор: В'ячеслав Плескач
+"""
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+
+KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(KORIN, 'cellar'))
+import portsii as s  # noqa: E402
+
+VSTUP = 'On those grounds, the Court (Third Chamber) hereby rules: '
+
+
+class Dopomizhni(unittest.TestCase):
+    def test_podil(self):
+        t = ''.join(f'{i}w|рядок {i}\n' for i in range(300))
+        ch = s.podilyty(t, 1000)
+        self.assertEqual(''.join(ch), t)                                    # нічого не загублено, рядки цілі
+        self.assertTrue(all(len(x.encode()) <= 1000 and x.endswith('\n') for x in ch))
+        self.assertEqual(len(s.podilyty('а' * 900 + '\nб\n', 1000)), 2)      # довший за межу рядок — окремо, а не розрізано
+
+    def test_vybirka(self):
+        od = [{'t': 'w', 'o': 'x' * 500}] + [{'t': 'r', 'o': 'y' * n} for n in (10, 90, 40)] + [{'t': 'w', 'o': 'z'}] * 5
+        v = s.vybirka(od, 78, 4)
+        self.assertEqual(v, s.vybirka(od, 78, 4))
+        self.assertEqual((v[0], len(v), len(set(v))), (3, 4, 4))             # спершу найдовший пункт, без повторів
+        self.assertEqual(s.vybirka([], 78, 4), [])
+        self.assertEqual(sorted(s.vybirka(od[:2], 1, 9)), [1, 2])
+
+
+class PovnyiShliakh(unittest.TestCase):
+    """pidhotuvaty → zvesty → zvirka → komit на трьох рішеннях."""
+
+    def setUp(self):
+        self.t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.t)
+        self.repo, self.rob = os.path.join(self.t, 'repo'), os.path.join(self.t, 'robota')
+        os.makedirs(os.path.join(self.repo, 'cellar', 'pamiat_perekladu'))
+        os.makedirs(os.path.join(self.repo, 'tests'))
+        shutil.copy(os.path.join(KORIN, 'cjeu.py'), self.repo)
+        for f in ('pereklad.py', 'portsii.py'):
+            shutil.copy(os.path.join(KORIN, 'cellar', f), os.path.join(self.repo, 'cellar'))
+        for f in ('terminy.tsv', 'makrosy.tsv', 'skorochennia.tsv'):
+            shutil.copy(os.path.join(KORIN, 'cellar', 'pamiat_perekladu', f), os.path.join(self.repo, 'cellar', 'pamiat_perekladu'))
+        for f in ('slovnyk.tsv', 'punkty.jsonl', 'nazvy.tsv'):
+            open(os.path.join(self.repo, 'cellar', 'pamiat_perekladu', f), 'w').close()
+        self.pyshy_test(True)
+        self.meta = os.path.join(self.t, 'meta.sqlite')
+        c = sqlite3.connect(self.meta)
+        c.execute('CREATE TABLE rishennia (celex, data, storony, kliuchovi_slova, rezoliutyvna, dopovidach, znachennia_ua)')
+        c.execute('CREATE TABLE posylannia (z, na)')
+        c.executemany('INSERT INTO rishennia VALUES (?,?,?,?,?,?,?)', [
+            ('62020CJ0001', '2021-01-01', 'A v B', 'Rule of law', VSTUP + 'Article 2 TEU applies.', '', '|3|'),
+            ('62020CJ0002', '2021-01-02', 'C v D', 'Aid scheme', '', '', '|2|'),
+            ('62020CJ0003', '2021-01-03', 'E v F', 'Milk', '', '', '|2|')])
+        c.executemany('INSERT INTO posylannia VALUES (?,?)', [('x', '62020CJ0003')])
+        c.commit()
+        c.close()
+        self.git('init', '-q')
+        self.git('config', 'user.name', s.AVTOR)
+        self.git('config', 'user.email', 'a@example.com')
+        self.git('add', '.')
+        self.git('commit', '-q', '-m', 'start')
+
+    def pyshy_test(self, dobre):
+        with open(os.path.join(self.repo, 'tests', 'test_a.py'), 'w') as f:
+            f.write(f'import unittest\nclass A(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue({dobre})\n')
+
+    def git(self, *k):
+        return subprocess.run(['git', '-C', self.repo, *k], capture_output=True, text=True, check=True).stdout.strip()
+
+    def kom(self, *k):
+        k += ('--robota', self.rob) + (('--meta', self.meta) if k[0] in ('pidhotuvaty', 'komit') else ())
+        return subprocess.run([sys.executable, '-B', '-I', os.path.join(self.repo, 'cellar', 'portsii.py'), *k], capture_output=True, text=True)
+
+    def pyshy(self, f, t):
+        with open(os.path.join(self.rob, f), 'w', encoding='utf-8') as h:
+            h.write(t)
+
+    def test_use(self):
+        r = self.kom('pidhotuvaty', '78', '--rishen', '1')
+        self.assertIn('значення 1 і 3', r.stdout, r.stderr)                  # менш цитоване, але спершу значення 1 і 3
+        with open(os.path.join(self.rob, 'p78_1.txt'), encoding='utf-8') as f:
+            self.assertIn('1w|Rule of law\n2r|Article 2 TEU applies.', f.read())
+        self.assertNotEqual(self.kom('pidhotuvaty', '78').returncode, 0)     # не затирає підготовленого
+        self.pyshy('p78_ua_1.txt', '1|Верховенство права\n')
+        r = self.kom('zvesty', '78')
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('не в пам’яті: 2', r.stdout)
+        self.assertIn('бракує 2', self.kom('komit', '78').stderr)
+        self.pyshy('p78_ua_2.txt', '2|Стаття 3 ДЄС застосовується.\n')       # хибне число — не додається
+        self.assertEqual(self.kom('zvesty', '78').returncode, 1)
+        self.pyshy('p78_ua_2.txt', '1|Панування права\n2|Стаття 2 ДЄС застосовується.\n')
+        self.assertIn('двічі перекладено: 1', self.kom('zvesty', '78').stderr)
+        self.pyshy('p78_ua_2.txt', '2|Стаття 2 ДЄС застосовується.\n')
+        self.assertEqual(self.kom('zvesty', '78').returncode, 0)
+        self.assertIn('→ Стаття 2 ДЄС застосовується.', self.kom('zvirka', '78').stdout)
+        self.pyshy_test(False)
+        r = self.kom('komit', '78')
+        self.assertIn('тести не пройшли', r.stderr)
+        self.pyshy_test(True)
+        r = self.kom('komit', '78')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('усе українською: 1 з 3, лишилося 2', r.stdout)
+        self.assertEqual(self.git('log', '-1', '--format=%an|%s'), f'{s.AVTOR}|Переклад для Judex: порція 78 — 1 рішень')
+        self.assertTrue(all(x.startswith(s.PAMIAT) for x in self.git('show', '--name-only', '--format=').split()))
+        r = self.kom('pidhotuvaty', '79', '--rishen', '1')                   # далі — решта, найцитованіше першим
+        self.assertIn('решта', r.stdout)
+        with open(os.path.join(self.rob, 'p79_1.txt'), encoding='utf-8') as f:
+            self.assertIn('1w|Milk', f.read())
+
+    def test_avtor(self):
+        self.kom('pidhotuvaty', '78', '--rishen', '1')
+        self.pyshy('p78_ua.txt', '1|Верховенство права\n2|Стаття 2 ДЄС застосовується.\n')
+        self.assertEqual(self.kom('zvesty', '78').returncode, 0)
+        self.git('config', 'user.name', 'Claude')
+        self.assertIn('автор комітів', self.kom('komit', '78').stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()
