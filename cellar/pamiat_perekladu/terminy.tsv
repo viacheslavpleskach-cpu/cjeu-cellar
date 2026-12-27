@@ -189,3 +189,5 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)family benefits	(?i)сімейн\w+ допомог	сімейні виплати
 (?i)transfers? of undertakings	(?i)передач\w+ підприємств	передання підприємств
 (?i)withholding tax|tax(?:ed|ation)? at source	(?i)біля джерела	у джерела виплати
+(?i)special protection area	(?i)спеціальн\w+ (?:природо)?охоронн\w+ територ|особлив\w+ природоохоронн\w+ зон	особлива природоохоронна територія
+(?i)laws, regulations and administrative provisions|législatives, réglementaires et administratives	(?i)(?:регуляторн|регламентарн|підзаконн)\w+ (?:і|та) адміністративн	закони, підзаконні акти та адміністративні положення
