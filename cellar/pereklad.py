@@ -759,7 +759,7 @@ _VYDY = {'Regulation': ('Регламент', 'Регламенту'), 'Directiv
          'Delegated Decision': ('Делеговане рішення', 'Делегованого рішення'), 'Delegated Directive': ('Делегована директива', 'Делегованої директиви'),
          'Implementing Directive': ('Імплементаційна директива', 'Імплементаційної директиви')}
 _SPIL = {'EU': 'ЄС', 'EC': 'ЄС', 'EEC': 'ЄЕС', 'EU, Euratom': 'ЄС, Євратом', 'EC, Euratom': 'ЄС, Євратом', 'EEC, Euratom': 'ЄЕС, Євратом', 'CFSP': 'СЗБП', 'JHA': 'ЮВС', 'Euratom': 'Євратом', 'ECSC': 'ЄСВС'}
-_INSHI_AKTY = {'TEU': ('ДЄС', 'ДЄС'), 'TFEU': ('ДФЄС', 'ДФЄС'), 'EC': ('Договору про ЄС', 'Договору про ЄС'),
+_INSHI_AKTY = {'TEU': ('ДЄС', 'ДЄС'), 'TFEU': ('ДФЄС', 'ДФЄС'), 'EC': ('Договору про заснування Європейського Співтовариства',) * 2,
                'the Charter of Fundamental Rights': ('', 'Хартії основних прав'), 'the Charter': ('', 'Хартії'),
                'the Charter of Fundamental Rights of the European Union': ('', 'Хартії основних прав Європейського Союзу'),
                'the Staff Regulations': ('', 'Статуту службовців'), 'the Staff Regulations of Officials of the European Union': ('', 'Статуту службовців Європейського Союзу'),
