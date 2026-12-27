@@ -10,6 +10,7 @@
   pamiat_perekladu/punkty.jsonl — {"o": пункт резолютивної частини, "u": українською};
   pamiat_perekladu/terminy.tsv  — вираз в оригіналі <TAB> небажаний варіант (регулярні вирази) <TAB> потрібний варіант;
   pamiat_perekladu/perevireno.txt — оригінали, переклад яких додано попри зауваження після ручної перевірки (--popry);
+  pamiat_perekladu/latynka.txt  — латинські вислови перекладу, яких в оригіналі дослівно немає (перевірено очима; 1.6.0);
   pamiat_perekladu/nazvy.tsv    — сторони <TAB> українською (лише коли правила нижче дають не те).
 Типові пункти (відхилення позову чи апеляції, судові витрати, скасування рішень), назви сторін і торговельні марки
 («Application for the EU word mark X») перекладають правила
@@ -43,7 +44,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.5.1'
+VERSIIA = '1.6.0'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -478,7 +479,7 @@ def _odna_storona(x):
 
 def _odyn(t):
     k = t[-1] if t[-1:] in '.;' else ''
-    x = t.rstrip('.; ') + ('.' if re.search(r'\b(?:Inc|Corp|Co|Ltd)\.;$', t) or re.search(r'(?:' + _FORMA + r')\.?[;.]?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else '')
+    x = t.rstrip('.; ') + ('.' if re.search(r'(?:\b(?:Inc|Corp|Co|Ltd)|& C)\.;$', t) or re.search(r'(?:' + _FORMA + r')\.?[;.]?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else '')
     _MOVA['en'] = bool(re.match(r'(?:Orders|Declares|Dismisses|Annuls|Sets aside|Joins|Refers)\b', x))
     u = _odna_storona(x) or _shablon(x) or vytraty_ua(x)
     return u.rstrip('.') + k if u and k == '.' else u + k if u else None
@@ -633,7 +634,11 @@ def _nazvy_vilno(t, odna, v, fr=False):
         return None
     ch = [t] if odna else perelik(t)
     if ch is None:
-        ch = perelik(re.sub(r' (?:and|et) (?=[^,]*$)', ' and the ', t))
+        m = re.match(r'([^,]+?) (?:and|et) ([^,]+? (?:and|et) [^,]+)$', t)       # «the Italian Republic and Airbus Defence and Space GmbH» (1.6.0)
+        if m and _bez_artyklia(m.group(1)).lower() in STORONY and re.search(r' ' + _FORMA + r'$', m.group(2)) and len(re.findall(_FORMA, m.group(2))) == 1:
+            ch = [m.group(1), m.group(2)]
+        else:
+            ch = perelik(re.sub(r' (?:and|et) (?=[^,]*$)', ' and the ', t))
         if ch is None:
             return None
     u = []
@@ -1414,6 +1419,73 @@ def terminy(teka=TEKA):
 _LAPKY_VYNIATKY = re.compile(r'SafePACK|SafePack|один мільйон підписів')
 
 
+# ---------- звірка латинських назв (1.6.0) ----------
+_LAT = r"[A-Za-z\u00c0-\u024f\u1e00-\u1eff]"
+_LAT_SLOVO = _LAT + r"(?:" + _LAT + r"|[.'\u2019\u2011-])*"
+_LAT_RIAD = re.compile(r'(?<!\w)' + _LAT_SLOVO + r'(?:(?: | [&+\u2013-] )' + _LAT_SLOVO + ')*')
+_VEL = r"[A-Z\u00c0-\u00de\u0100-\u017f][\w.'\u2019\u2011-]*"
+_OSOBA = re.compile(r'\b(?:Mr|Ms|Mrs|M\.|Mme|Mlle)\s+(' + _VEL + r'(?:\s+(?:(?:de|del|della|der|den|van|von|di|da|dos|el|al|la|le|du|i|y|bin|ben)\s+)*' + _VEL + ')*)')
+_KOMPANIIA = re.compile(r'((?!Orders |Declares |Dismisses |Annuls |Case |Cases |Court )' + _VEL + ',? (?:' + _FORMA + r'))(?!\w|\.\d|-)')
+# загальне слово само по собі після «і» — уривок назви («… Manufacturers і Distributors»), а не окрема сторона
+_ZAHALNE = (r'(?:Associations?|Federations?|Manufacturers?|Manufacturing|Industr(?:y|ies)|Producers?|Production|Distribut(?:ors?|ion)|Trad(?:e|ers?|ing)|Import(?:s|ers?)?|Export(?:s|ers?)?|'
+            r'Employers?|Development|Research|Services?|Management|Technolog(?:y|ies)|Food|Health|Environment|Energy|Transport|Commerce|Science|Culture|Sons|Consult(?:ing|ants?)|Engineering|'
+            r'Marketing|Systems|Solutions|Entertainment|Sports?|Space|Security|Justice|Settlements?|Communications?|Investments?|Fils|Industrie|Sciences?|Betting)')
+_NEZAVERSHENE = r'(?:Corporate|Commercial|Industrial|Financial|Economic|Legal|Public|Social|Technical|Scientific|Gaming|Import|Export|Defence|Research|of|for|de|du|des|di|für)'
+_PODIL = re.compile('(?<![\\w.-])(?:(' + _NEZAVERSHENE + ') (?:і|та|й) (' + _LAT_SLOVO + ')|(' + _LAT_SLOVO + ') (?:і|та|й) (' + _ZAHALNE + r'))(?![\w.])')
+
+
+def _zvesty_nazvu(t):
+    """Назва для порівняння: без лапок, регістру і різниці між дефісом, тире та пробілом."""
+    t = re.sub(r"(?<!\w)([LlDd])['\u2019](?=\w)", r'\1 ', t)         # «L’Associazione»: артикль — окремо
+    t = re.sub(r"(?<=\w)['\u2019]s(?!\w)", ' ', t)                  # «Sberbank Europe AG’s»
+    t = re.sub('[\u2018\u2019\u201a\u201c-\u201e\u00ab\u00bb"\'`\u00b4]', '', t)
+    return re.sub(r'[\s\u2010-\u2014-]+', ' ', t).lower()
+
+
+_LATYNKA = {}
+
+
+def latynka_vyniatky(teka=TEKA):
+    """Латинські вислови, яких в оригіналі дослівно немає, але вони правильні (latynka.txt)."""
+    if teka not in _LATYNKA:
+        f = os.path.join(teka, 'latynka.txt')
+        _LATYNKA[teka] = set()
+        if os.path.exists(f):
+            with open(f, encoding='utf-8') as h:
+                _LATYNKA[teka] = {_zvesty_nazvu(x.strip()).strip(' -.') for x in h if x.strip() and x[0] != '#'}
+    return _LATYNKA[teka]
+
+
+_SKOROCH = set()                # «EUIPO», «Fusion for Energy» — латинські назви й скорочення, які додають правила
+
+
+def nazvy_zauvazhennia(o, u, vyniatky=None):
+    """Латинські назви: чи є кожна в перекладі дослівно, чи не змінено, не поділено на «і» і чи лишилася крапка скорочення."""
+    if not _SKOROCH:
+        for v in STORONY.values():
+            for y in v[:2]:
+                _SKOROCH.update([_zvesty_nazvu(x.group(0)).strip(' .') for x in _LAT_RIAD.finditer(y)] + [_zvesty_nazvu(x) for x in re.findall(r'\b[A-Za-z][A-Za-z-]{2,}\b', y)])
+    vyn, zo, zu, z = latynka_vyniatky() if vyniatky is None else vyniatky, _zvesty_nazvu(o), _zvesty_nazvu(u), []
+    for m in _LAT_RIAD.finditer(u):
+        x = _zvesty_nazvu(m.group(0)).strip(' -.')
+        if sum(c.isalpha() for c in x) > 3 and x not in vyn and x not in _SKOROCH and not re.search(r'(?<![^\W\d_])' + re.escape(x) + r'(?![^\W\d_])', zo):
+            z.append(f'назви «{m.group(0).strip()}» немає в оригіналі')
+    for v in (_OSOBA, _KOMPANIIA):
+        for m in v.finditer(o):
+            x = re.sub(r"['\u2019]s$", '', m.group(1))
+            y = _zvesty_nazvu(x).strip(' .')
+            if y not in zu and y not in vyn:
+                z.append(f'назву «{x}» пропущено чи змінено')
+    for m in _PODIL.finditer(u):
+        a, b = m.group(1) or m.group(3), m.group(2) or m.group(4)
+        if re.search(r'\b' + re.escape(_zvesty_nazvu(a)) + r'\W+(?:and|et|und|&) ' + re.escape(_zvesty_nazvu(b)) + r'\b', zo) and _zvesty_nazvu(m.group(0)) not in vyn:
+            z.append(f'поділено назву «{m.group(0)}»')
+    m = re.search(r'(?:\b(?:Inc|Corp|Co|Ltd)|& C)\.;$', o)
+    if m and u.endswith(m.group(0).replace('.;', ';')):
+        z.append('крапка скорочення')
+    return z
+
+
 def zauvazhennia(o, u, term):
     """Зауваження до оформлення й термінів перекладу (числа й напрям висновку звіряє perevirka)."""
     z = []
@@ -1434,7 +1506,7 @@ def zauvazhennia(o, u, term):
     if re.search(r'[а-яіїєґ][a-z]|[a-z][а-яіїєґ]', u, re.I):
         z.append('мішані абетки')
     z += [f'термін «{m.group(0)}» — потрібно «{tak}»' for ro, ne, tak in term if ro.search(o) for m in [ne.search(u)] if m]
-    return z
+    return z + nazvy_zauvazhennia(o, u)
 
 
 def riznobii(pary):
@@ -1526,6 +1598,19 @@ def cmd_pravopys(a):
     print(f'винятків правопису: {len(v)}')
 
 
+def cmd_latynka(a):
+    """Прийняти перевірені очима латинські вислови до винятків latynka.txt."""
+    f = os.path.join(TEKA, 'latynka.txt')
+    v = set()
+    if os.path.exists(f):
+        with open(f, encoding='utf-8') as h:
+            v = {x.strip() for x in h if x.strip() and x[0] != '#'}
+    v |= {x.strip() for x in a.pryiniaty.split('|') if x.strip()}
+    with open(f, 'w', encoding='utf-8') as h:
+        h.write('# латинські вислови перекладу, яких немає в оригіналі дослівно, — перевірено очима\n' + ''.join(x + '\n' for x in sorted(v)))
+    print(f'винятків латинки: {len(v)}')
+
+
 def zapysaty(p):
     os.makedirs(p.teka, exist_ok=True)
     with open(os.path.join(p.teka, 'slovnyk.tsv'), 'w', encoding='utf-8') as f:
@@ -1556,11 +1641,13 @@ def main():
     x = sp.add_parser('perevirka')
     x.add_argument('--riznobii', action='store_true')
     x.add_argument('--meta', help='cellar-meta.sqlite — перевірити й усе, що перекладають правила')
+    x = sp.add_parser('latynka')
+    x.add_argument('--pryiniaty', required=True, help='правильні латинські вислови, яких немає в оригіналі, через |')
     x = sp.add_parser('pravopys')
     x.add_argument('--pryiniaty', required=True, help='правильні слова, яких немає в словнику, через кому')
     a = ap.parse_args()
     sys.exit({'stan': cmd_stan, 'cherha': cmd_cherha, 'dodaty': cmd_dodaty, 'portsiia': cmd_portsiia, 'zlyty': cmd_zlyty,
-              'perevirka': cmd_perevirka, 'pravopys': cmd_pravopys}[a.k](a))
+              'perevirka': cmd_perevirka, 'pravopys': cmd_pravopys, 'latynka': cmd_latynka}[a.k](a))
 
 
 if __name__ == '__main__':

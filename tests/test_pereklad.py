@@ -265,5 +265,47 @@ class PerevirkaZPravylamy(unittest.TestCase):
         self.assertEqual(p.nevidomi_slova(list(pam.slova.values()) + list(pam.punkty.values()), p.pravopys_vyniatky()), {})
 
 
+class ZvirkaNazv(unittest.TestCase):
+    """Латинські назви в перекладі: дослівно, без поділу на «і», з крапкою скорочення (1.6.0)."""
+
+    def z(self, o, u):
+        return p.nazvy_zauvazhennia(o, u, set())
+
+    def test_bez_zauvazhen(self):
+        for o, u in (('Orders Mr John Smith and Acme Foods GmbH to pay the costs.', 'Пан John Smith і Acme Foods GmbH несуть судові витрати.'),
+                     ('Orders EUIPO to bear its own costs.', 'Відомство Європейського Союзу з інтелектуальної власності (EUIPO) несе власні судові витрати.'),
+                     ('Orders Play\u2019n GO Marks Ltd to pay the costs.', "Play'n GO Marks Ltd несе судові витрати."),
+                     ('Law on forests, Article 14b(3) of the ustawa o lasach', 'пункт 3 статті 14b ustawa o lasach (Закон про ліси)'),
+                     ('the request of Mr Vasile Dumitrescu\u2019s', 'заява пана Vasile Dumitrescu'),
+                     ('State aid SA.57082 (2020/N); Economic Co-operation', 'державна допомога SA.57082 (2020/N); економічна співпраця'),
+                     ('criteria of in-house award', 'критерії внутрішнього (in house) укладення')):
+            self.assertEqual(self.z(o, u), [], o)
+
+    def test_zminena_nazva(self):
+        self.assertTrue(self.z('Orders Acme Foods GmbH to pay the costs.', 'Acme Fods GmbH несе судові витрати.'))
+        self.assertTrue(self.z('Orders Acme Foods GmbH to pay the costs.', 'cme Foods GmbH несе судові витрати.'))
+        self.assertTrue(self.z('Orders Mr John Smith and Mr Paul Brown to pay the costs.', 'Пан John Smith несе судові витрати.'))
+        self.assertTrue(self.z('Orders Acme Foods GmbH and Orion Trade SA to pay the costs.', 'Acme Foods GmbH несе судові витрати.'))
+
+    def test_podilena_nazva(self):
+        o = 'Orders FederSalus \u2013 Italian Association of Health Products Manufacturers and Distributors to bear its own costs.'
+        self.assertIn('поділено назву', self.z(o, 'FederSalus \u2013 Italian Association of Health Products Manufacturers і Distributors несуть власні судові витрати.')[0])
+        self.assertEqual(self.z(o, 'FederSalus \u2013 Italian Association of Health Products Manufacturers and Distributors несе власні судові витрати.'), [])
+        o = 'Orders the Italian Republic and Airbus Defence and Space GmbH to bear their own costs.'
+        self.assertIn('поділено назву', self.z(o, 'Італійська Республіка, Airbus Defence і Space GmbH несуть власні судові витрати.')[0])
+        self.assertEqual(p.Pamiat().punkt_ua(o), 'Італійська Республіка і Airbus Defence and Space GmbH несуть власні судові витрати.')
+        self.assertEqual(self.z('Orders Google and Alphabet to pay the costs.', 'Google і Alphabet несуть судові витрати.'), [])
+
+    def test_krapka_skorochennia(self):
+        o = 'Orders EUIPO to pay the costs incurred by Robertet, Inc.;'
+        self.assertEqual(self.z(o, 'Судові витрати Robertet, Inc;'), ['крапка скорочення'])
+        self.assertEqual(self.z(o, 'Судові витрати Robertet, Inc.;'), [])
+        self.assertTrue(p.Pamiat().punkt_ua('Orders EUIPO to pay the costs incurred by Pasticceria Cristiani Sas di Sergio Cristiani & C.;').endswith('& C.;'))
+
+    def test_u_perevirtsi(self):
+        """Звірка назв — частина загальної перевірки, тож її проходить і вся пам'ять (test_pamiat)."""
+        self.assertTrue(p.zauvazhennia('Orders Acme Foods GmbH to pay the costs.', 'Acme Fods GmbH несе судові витрати.', []))
+
+
 if __name__ == '__main__':
     unittest.main()
