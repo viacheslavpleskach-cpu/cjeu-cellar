@@ -181,3 +181,6 @@ rights related to copyright	(?i)\bсуміжн\w+ з ним прав	суміж�
 (?i)sickness benefit	(?i)допомог\w* [ву] разі хвороби|зв'язку з хворобою	допомога у зв'язку із хворобою
 (?i)inward processing	(?i)внутрішн\w+ переробк	процедура переробки на митній території
 (?i)environmental information	(?i)інформаці\w+ про (?:стан )?довкіл	екологічна інформація
+(?i)burden of proof	(?i)тягар\w* доведення	тягар доказування
+(?i)mortgage (?:loan )?agreement|mortgage loan	(?i)іпотечн\w+ кредит\w*(?<!кредитор)	договір іпотечної позики
+(?i)protected designation of origin	(?i)захищен\w+ найменуван	захищена назва місця походження
