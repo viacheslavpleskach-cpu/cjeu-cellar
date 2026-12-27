@@ -46,7 +46,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.8.0'
+VERSIIA = '1.8.1'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -152,7 +152,7 @@ def _storony():
         "Centre de traduction des organes de l'Union européenne", "Centre de traduction des organes de l'Union européenne (CdT)")
     dod('Європейська рахункова палата', 'Європейської рахункової палати', 'European Court of Auditors', 'Cour des comptes européenne', 'Cour des comptes', 'Court of Auditors')
     dod('Європейський інспектор із захисту даних', 'Європейського інспектора із захисту даних', 'European Data Protection Supervisor',
-        'European Data Protection Supervisor (EDPS)', 'Contrôleur européen de la protection des données')
+        'European Data Protection Supervisor (EDPS)', 'EDPS', 'Contrôleur européen de la protection des données', 'CEPD')
     dod('Європейський омбудсман', 'Європейського омбудсмана', 'European Ombudsman', 'Médiateur européen')
     dod('Суд Європейського Союзу', 'Суду Європейського Союзу', 'Court of Justice of the European Union', "Cour de justice de l'Union européenne")
     dod('Високий представник Союзу із закордонних справ і політики безпеки', 'Високого представника Союзу із закордонних справ і політики безпеки',
@@ -317,7 +317,7 @@ def perelik(t):
     """Поділ переліку сторін. Непевне «and» усередині назви компанії — без поділу (повертає None, коли не ясно)."""
     t = t.strip().rstrip(',')
     zakhyst = {}
-    for m in list(re.finditer(r'\([^()]*,[^()]*\)', t))[::-1]:       # кома в дужках не ділить перелік
+    for m in list(re.finditer(r'\([^()]*(?:,| and | et )[^()]*\)', t))[::-1]:       # кома, «and» чи «et» у дужках не ділять перелік
         zakhyst[f'\x01{len(zakhyst)}\x02'] = m.group(0)
         t = t[:m.start()] + f'\x01{len(zakhyst) - 1}\x02' + t[m.end():]
     for k in sorted((k for k in STORONY if ' and ' in k or ' et ' in k), key=len, reverse=True):
@@ -347,6 +347,11 @@ def perelik(t):
     return [re.sub('\x01\\d+\x02', lambda m: zakhyst[m.group(0)], x).strip() for x in out]
 
 
+def _i(x):
+    """Сполучник перед останньою стороною: перед «І» — «та» («Королівство Бельгія та Італійська Республіка»; 1.8.1)."""
+    return ' та ' if re.match(r'[ІЇ][а-яіїєґ]', x) else ' і '
+
+
 def imena(t, v=0):
     """(рядок українською, кількість) або None."""
     ch = perelik(t)
@@ -358,7 +363,7 @@ def imena(t, v=0):
     n = 2 if len(u) > 1 or u[0].lower() in MNOZHYNA else 1
     if v == 0:
         u = u[:1] + [x[:1].lower() + x[1:] if x.startswith(('Пан ', 'Пані ')) else x for x in u[1:]]
-    return (u[0] if len(u) == 1 else ', '.join(u[:-1]) + ' і ' + u[-1]), n
+    return (u[0] if len(u) == 1 else ', '.join(u[:-1]) + _i(u[-1]) + u[-1]), n
 
 
 # ---------- дати й типові пункти ----------
@@ -481,7 +486,7 @@ def _odna_storona(x):
 
 def _odyn(t):
     k = t[-1] if t[-1:] in '.;' else ''
-    x = t.rstrip('.; ') + ('.' if re.search(r'(?:\b(?:Inc|Corp|Co|Ltd)|& C)\.;$', t) or re.search(r'(?:' + _FORMA + r')\.?[;.]?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else '')
+    x = t.rstrip('.; ') + ('.' if re.search(r'(?:\b(?:Inc|Corp|Co|Ltd|ltd)|& C)\.;$', t) or re.search(r'(?:' + _FORMA + r')\.?[;.]?$', t) and re.search(r'\.[;.]?$', t) and re.search(r' [A-Za-z.]*\.[A-Za-z]\.?[;.]?$', t) else '')
     _MOVA['en'] = bool(re.match(r'(?:Orders|Declares|Dismisses|Annuls|Sets aside|Joins|Refers)\b', x))
     u = _odna_storona(x) or _shablon(x) or vytraty_ua(x)
     return u.rstrip('.') + k if u and k == '.' else u + k if u else None
@@ -642,7 +647,7 @@ def _nazvy_vilno(t, odna, v, fr=False):
         if m and _bez_artyklia(m.group(1)).lower() in STORONY and re.search(r' ' + _FORMA + r'$', m.group(2)) and len(re.findall(_FORMA, m.group(2))) == 1:
             ch = [m.group(1), m.group(2)]
         else:
-            ch = perelik(re.sub(r' (?:and|et) (?=[^,]*$)', ' and the ', t))
+            ch = perelik(re.sub(r' (?:and|et) (?=(?:[^,()]|\([^()]*\))*$)', ' and the ', t))
         if ch is None:
             return None
     u = []
@@ -661,7 +666,7 @@ def _nazvy_vilno(t, odna, v, fr=False):
                 return None
             z = y
         u.append(z)
-    return (u[0] if len(u) == 1 else ', '.join(u[:-1]) + ' і ' + u[-1]), 2 if len(u) > 1 else 1
+    return (u[0] if len(u) == 1 else ', '.join(u[:-1]) + _i(u[-1]) + u[-1]), 2 if len(u) > 1 else 1
 
 
 def _khvist(t):
@@ -734,7 +739,7 @@ def vytraty_ua(t):
         ch.append(f'{z[0]} власних судових витрат' if z and z[1] else 'власні судові витрати')
     if r.group('i'):
         z = _CHASTKY.get(r.group('i1'))
-        x = f'{z[0]} судових витрат' if z and z[1] else 'усі судові витрати' if z else 'судові витрати'
+        x = f'{z[0]} судових витрат' if z and z[1] else 'всі судові витрати' if z else 'судові витрати'
         if r.group('o'):
             o = re.sub(r",? (?:and|et) (?:by |par |of |de |d')(?=the |la |le |les |l'|[A-Z])", ' and ', re.sub(r", (?:by|par|of) (?=the |la |le |les |l'|[A-Z])", ', ', r.group('o')))
             B = _nazvy_vilno(o, None, 1, fr)
@@ -1130,6 +1135,8 @@ class Pamiat:
     def punkt_ua(self, p):
         u = sumy(self.punkty.get(p) or shablon(p))
         u = u and re.sub(r', (?:formerly|anciennement) ([^,]+?) (?=нес(?:е|уть)\b)', r', раніше \1, ', u)       # (1.5.1)
+        u = u and re.sub(r'\((?:formerly|anciennement) ([^()]*)\)', lambda m: '(раніше ' + re.sub(r' (?:and|et) ', ' і ', m[1]) + ')', u)
+        u = u and re.sub(r'(?<=[^\W\d_]) \u2011 (?=[^\W\d_])', '-', u)       # «Baden ‑ Württemberg» — розірваний дефіс CELLAR (1.8.1)
         if u and '\u00ab' not in u:
             u = re.sub('\u201c([^\u201c\u201d\u00ab\u00bb]+)\u201d(?!\\w)', '\u00ab\\1\u00bb', u)       # “VEB.RF” → «VEB.RF»; усередині «…» лапки “…” лишаються (1.5.1)
         u = u and re.sub('\u00ab[ \u00a0\u202f]+|[ \u00a0\u202f]+\u00bb', lambda m: m[0].strip(' \u00a0\u202f'), u)       # « Lukoil » → «Lukoil» (1.7.1)
@@ -1487,7 +1494,7 @@ def nazvy_zauvazhennia(o, u, vyniatky=None):
         a, b = m.group(1) or m.group(3), m.group(2) or m.group(4)
         if re.search(r'\b' + re.escape(_zvesty_nazvu(a)) + r'\W+(?:and|et|und|&) ' + re.escape(_zvesty_nazvu(b)) + r'\b', zo) and _zvesty_nazvu(m.group(0)) not in vyn:
             z.append(f'поділено назву «{m.group(0)}»')
-    m = re.search(r'(?:\b(?:Inc|Corp|Co|Ltd)|& C)\.;$', o)
+    m = re.search(r'(?:\b(?:Inc|Corp|Co|Ltd|ltd)|& C)\.;$', o)
     if m and u.endswith(m.group(0).replace('.;', ';')):
         z.append('крапка скорочення')
     return z

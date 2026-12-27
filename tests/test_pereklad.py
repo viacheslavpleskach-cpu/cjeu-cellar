@@ -380,6 +380,18 @@ class ZvirkaNazv(unittest.TestCase):
         self.assertEqual(self.z(o, 'Судові витрати Robertet, Inc.;'), [])
         self.assertTrue(p.Pamiat().punkt_ua('Orders EUIPO to pay the costs incurred by Pasticceria Cristiani Sas di Sergio Cristiani & C.;').endswith('& C.;'))
 
+    def test_pravyla_181(self):
+        """Вади, помічені у вичитці частини 117: «і І», EDPS, «formerly» в дужках, крапка в «ltd.;», розірваний дефіс, «та всі»."""
+        u = p.Pamiat().punkt_ua
+        self.assertEqual(u('Orders the French Republic and the Italian Republic to bear their own costs.'), 'Французька Республіка та Італійська Республіка несуть власні судові витрати.')
+        self.assertEqual(u('Orders Alfa SA and Imerys SA to pay the costs.'), 'Alfa SA і Imerys SA несуть судові витрати.')
+        self.assertIn('проти Європейського інспектора із захисту даних (T-557/20', u('Sets aside the judgment of the General Court of the European Union of 26 April 2023, SRB v EDPS (T-557/20, EU:T:2023:219);'))
+        self.assertEqual(u('Orders Brasserie Nationale (formerly Brasseries Funck-Bricher and Bofferding) and Munhowen SA to bear their own costs and to pay those incurred by the European Commission;'),
+                         'Brasserie Nationale (раніше Brasseries Funck-Bricher і Bofferding) і Munhowen SA несуть власні судові витрати та судові витрати Європейської Комісії;')
+        self.assertTrue(u('Orders adp Merkur GmbH to bear its own costs and to pay the costs incurred by Play\u2019n GO Marks ltd.;').endswith('GO Marks ltd.;'))
+        self.assertIn('витрати Gall-Pharma GmbH.', u('L\u2019EUIPO supportera ses propres dépens ainsi que les dépens de Gall \u2011 Pharma GmbH.'))
+        self.assertIn(' та всі судові витрати VT ', u('Orders the European Commission, in addition to bearing its own costs, to pay all of the costs incurred by VT both in the proceedings at first instance and in the appeal proceedings.'))
+
     def test_u_perevirtsi(self):
         """Звірка назв — частина загальної перевірки, тож її проходить і вся пам'ять (test_pamiat)."""
         self.assertTrue(p.zauvazhennia('Orders Acme Foods GmbH to pay the costs.', 'Acme Fods GmbH несе судові витрати.', []))
