@@ -120,3 +120,4 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)refund of (?:the )?(?:VAT|value added tax)|Member State of refund	(?i)відшкодуванн\w+ (?:ПДВ|податку на додану)|член\w+ відшкодування	повернення ПДВ; держава-член повернення
 (?i)fixed establishment|établissement stable	(?i)постійн\w+ місц\w+ діяльн	постійне представництво
 (?i)material (?:or|and) non-material damage	(?i)матеріальн\w+ (?:або|чи|та|і) моральн	майнова або моральна шкода
+.	(?i)підпункт\w* «\w+» (?:його|її|цієї|цього) статт	пункт «a» її статті 2 (без нумерованого пункту)
