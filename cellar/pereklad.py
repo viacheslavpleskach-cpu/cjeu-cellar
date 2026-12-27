@@ -43,7 +43,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.5.0'
+VERSIIA = '1.5.1'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -313,6 +313,8 @@ def perelik(t):
             zlyti[-1] += ', ' + x.strip()
         else:
             zlyti.append(x)
+    if len(zlyti) > 1 and not re.search(r'\b(?:and|et|as well as|ainsi que)\b', t):
+        zlyti = [', '.join(x.strip() for x in zlyti)]            # без «and» — одна назва з комами («Vallegre, Vinhos do Porto, SA»; 1.5.1)
     ch, out = zlyti, []
     for x in ch:
         if re.search(r' (?:and|et) ', x):

@@ -210,6 +210,12 @@ class NazvyZIe(unittest.TestCase):
     def test_lapky_v_nazvi_kompanii(self):
         self.assertEqual(p.Pamiat().punkt_ua('Orders ZAO Korporaciya ‘Masternet’ to pay the costs.'), 'ZAO Korporaciya «Masternet» несе судові витрати.')
 
+    def test_koma_v_nazvi_bez_and(self):
+        """Назва з комами без «and» — одна сторона (1.5.1)."""
+        q = p.Pamiat()
+        self.assertEqual(q.punkt_ua('Orders Vallegre, Vinhos do Porto, SA to pay the costs.'), 'Vallegre, Vinhos do Porto, SA несе судові витрати.')
+        self.assertEqual(q.punkt_ua('Orders Alfa GmbH, Beta SA and Gamma Ltd to pay the costs.'), 'Alfa GmbH, Beta SA і Gamma Ltd несуть судові витрати.')
+
 
 class PerevirkaZPravylamy(unittest.TestCase):
     """Запис сум, терміни в назвах установ зі словника сторін, правопис (1.5.0)."""
