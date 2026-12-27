@@ -215,6 +215,8 @@ class NazvyZIe(unittest.TestCase):
         q = p.Pamiat()
         self.assertEqual(q.punkt_ua('Orders Vallegre, Vinhos do Porto, SA to pay the costs.'), 'Vallegre, Vinhos do Porto, SA несе судові витрати.')
         self.assertEqual(q.punkt_ua('Orders Alfa GmbH, Beta SA and Gamma Ltd to pay the costs.'), 'Alfa GmbH, Beta SA і Gamma Ltd несуть судові витрати.')
+        self.assertEqual(q.punkt_ua('Orders Alfa “Beta” SA to pay the costs.'), 'Alfa «Beta» SA несе судові витрати.')
+        self.assertEqual(q.punkt_ua('Orders the Mr Jan Novak to pay the costs.'), 'Пан Jan Novak несе судові витрати.')
 
 
 class PerevirkaZPravylamy(unittest.TestCase):

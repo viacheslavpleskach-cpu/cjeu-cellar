@@ -276,6 +276,7 @@ _MOVA = {'en': False}           # мова пункту, який розбира
 
 def imia(x, v=0, suvoro=True):
     """Сторона в називному (0) чи родовому (1) відмінку; компанії й особи — латиницею; None — невідома загальна назва."""
+    x = re.sub(r'^\s*the (?=(?:Mr|Ms|Mrs) )', '', x)          # «the Mr Sebastian Veit» (1.5.1)
     y = _bez_artyklia(x)
     z = STORONY.get(y.lower())
     if z:
@@ -1079,6 +1080,8 @@ class Pamiat:
 
     def punkt_ua(self, p):
         u = sumy(self.punkty.get(p) or shablon(p))
+        if u and '\u00ab' not in u:
+            u = re.sub('\u201c([^\u201c\u201d\u00ab\u00bb]+)\u201d(?!\\w)', '\u00ab\\1\u00bb', u)       # “VEB.RF” → «VEB.RF»; усередині «…» лапки “…” лишаються (1.5.1)
         return u and re.sub(r"\u2018([^\u2018\u2019'\u00bb]+)['\u2019](?!\w)", '\u00ab\\1\u00bb', u)       # лапки в назвах компаній: ‘Azot’ → «Azot»
 
     def rezoliutyvna_ua(self, r):
