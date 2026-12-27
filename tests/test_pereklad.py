@@ -227,6 +227,10 @@ class PerevirkaZPravylamy(unittest.TestCase):
         self.assertEqual(p.zauvazhennia('State aid', 'Допомога допомога', []), [])
         self.assertEqual(p.zauvazhennia('State aid', 'допомога допомога', []), ['повтор слова'])
 
+    def test_lapky_z_apostrofom(self):
+        self.assertEqual(p.zauvazhennia('Appellation d\u2019origine \u201cLonzo\u201d/\u201cLonzo', 'Назва «Lonzo»/«Lonzo', []), [])
+        self.assertEqual(p.zauvazhennia('Concept of \u201caid\u201d', 'Поняття «допомога', []), ['лапки'])
+
     def test_ustanovy_pravyl(self):
         """Назви установ, які підставляють правила, — за тими самими термінами, що й пам'ять."""
         term, ust = p.terminy(), p.ustanovy_pravyl()

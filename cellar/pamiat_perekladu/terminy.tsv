@@ -92,3 +92,7 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)Law Enforcement Cooperation	(?i)правоохоронного співробітництва	зі співпраці правоохоронних органів (Європол)
 (?i)non-material|immatériel|préjudice moral	(?i)немайнов\w+ шкод	моральна шкода
 (?i)EAFRD|Rural Development|Feader	(?i)сільськ\w+ місцевост|ЄСФРСМ	Європейський сільськогосподарський фонд розвитку сільських територій (EAFRD)
+(?i)paragraph|alinéa	(?i)(?:перш|друг|трет|четверт)\w+ абзац\w* (?:пункт|статт)	абзац перший пункту 2 статті …
+(?i)marketing authori[sz]ation|autorisation de mise sur le marché	(?i)реєстраційн\w+ посвідч	дозвіл на введення в обіг
+(?i)plac\w+ on the market|mise sur le marché	(?i)(?:введенн|розміщенн)\w+ на рин(?:ок|ку)\b	введення в обіг
+(?i)maintenance obligation	(?i)про утримання	аліментні зобов'язання

@@ -1371,7 +1371,7 @@ _LAPKY_VYNIATKY = re.compile(r'SafePACK|SafePack|один мільйон під�
 def zauvazhennia(o, u, term):
     """Зауваження до оформлення й термінів перекладу (числа й напрям висновку звіряє perevirka)."""
     z = []
-    r, ro = u.count('«') - u.count('»'), o.count('\u2018') - o.count('\u2019')
+    r, ro = u.count('«') - u.count('»'), sum(o.count(x) for x in '\u2018\u201c') - len(re.findall(r'[\u2019\u201d](?!\w)', o))      # апостроф («d’origine») — не лапка
     if r and r * ro <= 0 and not _LAPKY_VYNIATKY.search(u):     # ланцюжок розрізано посеред назви в лапках — у перекладі так само
         z.append('лапки')
     if re.search(r'  | [,;]|,,', u):
