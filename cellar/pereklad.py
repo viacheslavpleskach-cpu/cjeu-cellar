@@ -44,7 +44,7 @@ KORIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KORIN)
 import cjeu  # noqa: E402
 
-VERSIIA = '1.6.0'
+VERSIIA = '1.6.1'
 TEKA = os.path.join(KORIN, 'cellar', 'pamiat_perekladu')
 
 # ---------- поділ на одиниці перекладу ----------
@@ -225,7 +225,7 @@ def _storony():
              ('European Securities and Markets Authority', 'European Securities and Markets Authority (ESMA)', 'ESMA')),
             ('Європейський орган зі страхування та професійного пенсійного забезпечення (EIOPA)', 'Європейського органу зі страхування та професійного пенсійного забезпечення (EIOPA)',
              ('European Insurance and Occupational Pensions Authority', 'European Insurance and Occupational Pensions Authority (EIOPA)', 'EIOPA')),
-            ('Агентство Європейського Союзу зі співробітництва у сфері кримінального правосуддя (Євроюст)', 'Агентства Європейського Союзу зі співробітництва у сфері кримінального правосуддя (Євроюсту)',
+            ('Агентство Європейського Союзу зі співпраці у сфері кримінального правосуддя (Євроюст)', 'Агентства Європейського Союзу зі співпраці у сфері кримінального правосуддя (Євроюсту)',
              ('European Union Agency for Criminal Justice Cooperation', 'European Union Agency for Criminal Justice Cooperation (Eurojust)', 'Eurojust')),
             ('Європейське агентство з морської безпеки (EMSA)', 'Європейського агентства з морської безпеки (EMSA)',
              ('European Maritime Safety Agency', 'European Maritime Safety Agency (EMSA)', 'EMSA')),
@@ -558,6 +558,8 @@ def _shablon(t):
                  r"(?:outre (?:ses|leurs) propres dépens,? (?:ceux|les dépens) (?:exposés par|de) (.+)|(?:ses|leurs) propres dépens(?: (?:ainsi que|et) ceux (?:exposés par |encourus par |de(?= la| l')|d(?=u |es ))(.+))?)$", s)
     if m:
         b = m.group(2) or m.group(3)
+        if b and re.search(r"\bdans (?:l'affaire|les affaires)\b", b):      # номер справи після назви сторони — у vytraty_ua (1.6.1)
+            return None
         return _vytraty(m.group(1), re.sub(r'^(?:u |es )', '', re.sub(r', par (?:la |le |les |l\')?| et par (?=la |le |l\'|[A-Z])', lambda q: ', ' if q.group(0)[0] == ',' else ' et ', b)) if b else None, dod)
     # об'єднання справ
     m = re.match(r"(?:Joins|Orders that) (?:Cases|cases) ((?:[CT]-\d+/\d+(?: P)?(?:, | and |, and )?)+) (?:be joined )?for the purposes of the (?:present )?judgment$", s) or \
@@ -673,7 +675,7 @@ def _khvist(t):
         m = re.search(r',? (?:' + rx + ')$', t)
         if m:
             if ua is None:
-                ua = 'у провадженні в Загальному суді' if m.group(0).endswith('General Court') else 'у провадженні в Суді'
+                ua = 'у провадженні в Загальному суді'      # «before the Court» без «of Justice» — лише в рішеннях Загального суду (1.6.1)
             elif ua == 'SPR':
                 nm = re.sub(r',? (?:and|et) ', ' і ', m.group('spr'))
                 ua = f"у справ{'ах' if len(re.findall(r'[CTF]-', nm)) > 1 else 'і'} {nm}"
@@ -1436,7 +1438,7 @@ _PODIL = re.compile('(?<![\\w.-])(?:(' + _NEZAVERSHENE + ') (?:і|та|й) (' + 
 
 def _zvesty_nazvu(t):
     """Назва для порівняння: без лапок, регістру і різниці між дефісом, тире та пробілом."""
-    t = re.sub(r"(?<!\w)([LlDd])['\u2019](?=\w)", r'\1 ', t)         # «L’Associazione»: артикль — окремо
+    t = re.sub(r"(?<!\w)([LlDd])['\u2019](?=[\w\u2018\u201c\u00ab])", r'\1 ', t)   # «L’Associazione», «d’“assistant des hôpitaux”»: артикль — окремо
     t = re.sub(r"(?<=\w)['\u2019]s(?!\w)", ' ', t)                  # «Sberbank Europe AG’s»
     t = re.sub('[\u2018\u2019\u201a\u201c-\u201e\u00ab\u00bb"\'`\u00b4]', '', t)
     return re.sub(r'[\s\u2010-\u2014-]+', ' ', t).lower()

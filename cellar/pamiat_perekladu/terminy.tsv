@@ -108,3 +108,12 @@ EEAS|European External Action Service	(?i)зовнішніх (?:справ|ді�
 (?i)restrictive measures in (?:respect|view) of|mesures restrictives eu égard	(?i)про обмежувальні заходи (?:щодо дій|у зв|з огляду)	щодо обмежувальних заходів у зв'язку з
 (?i)active (?:ingredient|substance)|principes? actif|substances? actives?	(?i)\bдіюч\w+ речовин|активн\w+ інгредієнт	активна речовина
 (?i)supplementary protection cert|certificat complémentaire	(?i)свідоцтв\w+ додаткової охорони	сертифікат додаткової охорони (СДО)
+.	слід тлумачити як так(?:ий|у|е|і), що	слід тлумачити так, що він (вона, вони) …
+.	(?i)\bза умови що\b	за умови, що
+(?i)Eurojust|Criminal Justice Cooperation|coopération judiciaire en matière pénale	(?i)зі співробітництва у сфері кримінального	Агентство … зі співпраці у сфері кримінального правосуддя (Євроюст)
+(?i)fisheries policy|politique commune de la pêche	(?i)риб(?:н|альськ)\w+ політи	спільна рибогосподарська політика
+(?i)public service obligation|obligations? de service public	(?i)обов'язк\w+ публічної служби	зобов'язання із надання публічних послуг
+(?is)^(?!.*spouses)(?=.*\bspouse\b)	(?i)\b(?:його|її|свого|цього|повнолітн\w+|з боку|дит\w+|діт\w+) подружж	дружина чи чоловік (подружжя — лише про обох)
+(?i)^(?:the )?references? for a preliminary ruling	(?i)^преюдиційн\w+ запит	преюдиційне звернення (reference); request — преюдиційний запит
+(?i)^(?:the )?requests? for a preliminary ruling \S	(?i)^преюдиційн\w+ звернен	преюдиційний запит (request); reference — преюдиційне звернення
+(?i)close-by destination	(?i)найближч	розташований поблизу пункт призначення

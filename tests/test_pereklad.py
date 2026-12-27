@@ -104,6 +104,14 @@ class Pereklad(unittest.TestCase):
         for o in ('EU figurative mark representing a cross', 'Earlier mark not used', 'EU trade mark proceedings', 'Genuine use of the mark'):
             self.assertIsNone(p.marka_ua(o), o)                              # описи й загальні вирази — лише з пам'яті
 
+    def test_vytraty_sprava_i_sud(self):
+        """Номер справи після назви сторони (фр.) і «before the Court» у рішеннях Загального суду (1.6.1)."""
+        k = p.Pamiat()
+        self.assertEqual(k.punkt_ua("L\u2019Office de l\u2019Union europ\u00e9enne pour la propri\u00e9t\u00e9 intellectuelle (EUIPO) supporte, outre ses propres d\u00e9pens, ceux expos\u00e9s par M. John Smith dans l\u2019affaire C-449/18 P."),
+                         'Відомство Європейського Союзу з інтелектуальної власності (EUIPO) несе власні судові витрати та судові витрати пана John Smith у справі C-449/18 P.')
+        self.assertEqual(k.punkt_ua('Orders Acme Foods GmbH to bear its own costs relating to the proceedings before the Court.'),
+                         'Acme Foods GmbH несе власні судові витрати у провадженні в Загальному суді.')
+
     def test_vytraty(self):
         for o, u in (('Orders the European Commission, in addition to bearing its own costs, to pay half of the costs incurred by AL.',
                       'Європейська Комісія несе власні судові витрати та половину судових витрат AL.'),
@@ -295,6 +303,9 @@ class ZvirkaNazv(unittest.TestCase):
         self.assertIn('поділено назву', self.z(o, 'Італійська Республіка, Airbus Defence і Space GmbH несуть власні судові витрати.')[0])
         self.assertEqual(p.Pamiat().punkt_ua(o), 'Італійська Республіка і Airbus Defence and Space GmbH несуть власні судові витрати.')
         self.assertEqual(self.z('Orders Google and Alphabet to pay the costs.', 'Google і Alphabet несуть судові витрати.'), [])
+
+    def test_artykl_pered_lapkamy(self):
+        self.assertEqual(self.z('en qualit\u00e9 d\u2019\u201cassistant des h\u00f4pitaux\u201d', 'на посаді «assistant des h\u00f4pitaux»'), [])      # 1.6.1
 
     def test_krapka_skorochennia(self):
         o = 'Orders EUIPO to pay the costs incurred by Robertet, Inc.;'
